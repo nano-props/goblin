@@ -5,6 +5,7 @@ const hostInfoMock = vi.hoisted(() => ({
   platform: 'darwin' as NodeJS.Platform,
   hostname: 'test-host',
   pid: 999,
+  build: { version: '1.2.3', commit: 'abcdef12' },
 }))
 
 vi.mock('#/server/host-info.ts', () => ({
@@ -21,9 +22,11 @@ describe('host routes', () => {
     hostInfoMock.pid = 999
   })
 
-  test('returns the server host info on GET /api/host', async () => {
+  const infoRequest = { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }
+
+  test('returns the server host and build info on POST /api/host', async () => {
     const app = createHostRoutes()
-    const response = await app.request('http://localhost/')
+    const response = await app.request('http://localhost/', infoRequest)
     const json = await response.json()
 
     expect(response.status).toBe(200)
@@ -32,6 +35,7 @@ describe('host routes', () => {
       platform: 'darwin',
       hostname: 'test-host',
       pid: 999,
+      build: { version: '1.2.3', commit: 'abcdef12' },
     })
   })
 
@@ -43,7 +47,7 @@ describe('host routes', () => {
     hostInfoMock.platform = 'linux'
 
     const app = createHostRoutes()
-    const response = await app.request('http://localhost/')
+    const response = await app.request('http://localhost/', infoRequest)
     const json = (await response.json()) as { homeDir: string; platform: string }
 
     expect(response.status).toBe(200)

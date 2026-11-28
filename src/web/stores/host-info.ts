@@ -3,9 +3,10 @@
 // bootstrap invariant rather than an alternate platform or empty home path.
 
 import { createStore } from 'zustand/vanilla'
-import { fetchServerJson } from '#/web/lib/server-fetch.ts'
+import { postServerJson } from '#/web/lib/server-fetch.ts'
 import { decodeWith } from '#/shared/http-response-schema.ts'
 import { HostInfoSnapshotSchema } from '#/shared/web-bootstrap-response-schema.ts'
+import type { HostInfoSnapshot } from '#/shared/web-bootstrap-response-schema.ts'
 
 /**
  * Platform identifier the client can branch on. The server
@@ -13,17 +14,6 @@ import { HostInfoSnapshotSchema } from '#/shared/web-bootstrap-response-schema.t
  * environment; it is not a substitute for a failed server host read.
  */
 export type ClientPlatform = NodeJS.Platform | 'web'
-
-export interface HostInfoSnapshot {
-  /** Absolute path of the user's home directory. `''` if the server couldn't determine it. */
-  homeDir: string
-  /** Node.js platform identifier returned by the server. */
-  platform: NodeJS.Platform
-  /** Server's hostname (informational; surfaced in error messages). */
-  hostname: string
-  /** Process id of the server (informational; surfaced in logs). */
-  pid: number
-}
 
 interface HostInfoState {
   snapshot: HostInfoSnapshot | null
@@ -44,7 +34,7 @@ export const hostInfoStore = createStore<HostInfoState>((set) => ({
     const version = ++hydrateVersion
     set({ status: 'pending', error: null })
     try {
-      const snapshot = await fetchServerJson('/api/host', decodeWith(HostInfoSnapshotSchema), {
+      const snapshot = await postServerJson('/api/host', {}, decodeWith(HostInfoSnapshotSchema), {
         signal: options?.signal,
       })
       if (version !== hydrateVersion) return
@@ -76,4 +66,8 @@ export function getPlatform(): ClientPlatform {
 /** Strict Zustand selector for components that react to the server platform. */
 export function selectHostPlatform(state: HostInfoState): NodeJS.Platform {
   return requireHostInfoSnapshot(state).platform
+}
+
+export function selectHostBuildInfo(state: HostInfoState): HostInfoSnapshot['build'] {
+  return requireHostInfoSnapshot(state).build
 }

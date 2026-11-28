@@ -9,7 +9,7 @@ Commands:
 
 Options:
   -h, --help            Show this help (also available for each command)
-  -v, --version         Print the version
+  -v, --version         Print the version and build hash
 
 serve options:
   --host <host>         Bind address (default: 127.0.0.1)

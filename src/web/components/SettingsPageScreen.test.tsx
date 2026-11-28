@@ -11,7 +11,7 @@ import { NotificationSettings } from '#/web/components/settings/pages/Notificati
 import { GitHubSettings } from '#/web/components/settings/pages/GitHubSettings.tsx'
 import { SshRemoteSettings } from '#/web/components/settings/pages/SshRemoteSettings.tsx'
 import { setClientBridgeForTests } from '#/web/bridge/client.ts'
-import { hostInfoStore } from '#/web/stores/host-info.ts'
+import { seedHostInfoForTest } from '#/web/test-utils/host-info.ts'
 import { resetWorkspacesStore } from '#/web/test-utils/repo-store.ts'
 import { renderInJsdom } from '#/test-utils/render.tsx'
 import { defaultSettingsSnapshot } from '#/shared/settings-defaults.ts'
@@ -86,8 +86,6 @@ const fetchMock = mockFetch(async (input: RequestInfo | URL, init?: RequestInit)
 })
 
 beforeEach(() => {
-  vi.stubGlobal('__APP_VERSION__', 'test')
-  vi.stubGlobal('__BUILD_INFO__', { commit: '' })
   setClientBridgeForTests(null)
   resetWorkspacesStore()
   sendTestNotification.mockClear()
@@ -99,11 +97,7 @@ beforeEach(() => {
   // on the public `/api/host` endpoint and the client-side
   // `hostInfoStore`. Seed the store directly so tests don't
   // have to mock `fetch('/api/host')` for every scenario.
-  hostInfoStore.setState({
-    snapshot: { homeDir: '/Users/tester', platform: 'darwin', hostname: 'test', pid: 1 },
-    status: 'ready',
-    error: null,
-  })
+  seedHostInfoForTest({ homeDir: '/Users/tester', hostname: 'test', build: { version: '1.2.3', commit: 'abcdef12' } })
   testWindow.__GOBLIN_BOOTSTRAP__ = {
     initialServer: { url: 'http://127.0.0.1:32100/', accessToken: 'secret' },
   }
@@ -150,6 +144,8 @@ describe('SettingsPageScreen', () => {
     expect(container.textContent).toContain('settings.about')
     expect(container.textContent).toContain('about.version')
     expect(container.textContent).toContain('about.build')
+    expect(container.textContent).toContain('1.2.3')
+    expect(container.textContent).toContain('abcdef12')
   })
 
   test('keeps settings navigation selected state and page changes wired', async () => {

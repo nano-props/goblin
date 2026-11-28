@@ -29,7 +29,7 @@ import {
   seedInitialObservedWorkspacePaneRouteForTest,
 } from '#/web/test-utils/workspace-pane-navigation.ts'
 import { workspaceIdForTest } from '#/test-utils/workspace-id.ts'
-import { hostInfoStore } from '#/web/stores/host-info.ts'
+import { seedHostInfoForTest } from '#/web/test-utils/host-info.ts'
 import { resetAppNavigationForTest } from '#/web/app/navigation/lifecycle.ts'
 import { provideTerminalProjectionRecoveryActions } from '#/web/runtime/terminal-projection-recovery-context.ts'
 import { provideWorkspacePaneTabsRetryActions } from '#/web/runtime/workspace-pane-tabs-recovery-context.ts'
@@ -54,11 +54,7 @@ export function render(element: VNode) {
 }
 
 beforeEach(() => {
-  hostInfoStore.setState({
-    snapshot: { homeDir: '/Users/tester', platform: 'darwin', hostname: 'test-host', pid: 1 },
-    status: 'ready',
-    error: null,
-  })
+  seedHostInfoForTest({ homeDir: '/Users/tester' })
 })
 
 export const presentationOptions = (options: { replace?: boolean } = {}) =>

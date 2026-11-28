@@ -38,7 +38,7 @@ import { workspaceIdForTest } from '#/test-utils/workspace-id.ts'
 import type { WorkspaceId } from '#/shared/workspace-locator.ts'
 import { externalAppsQueryKey } from '#/web/settings/query-cache.ts'
 import { repoLogQueryKey, repoSnapshotQueryKey, repoWorktreeStatusQueryKey } from '#/web/repos/query-keys.ts'
-import { hostInfoStore } from '#/web/stores/host-info.ts'
+import { seedHostInfoForTest } from '#/web/test-utils/host-info.ts'
 import {
   workspacePaneLocationForRoot,
   workspacePaneLocationForWorktree,
@@ -228,11 +228,7 @@ describe('WorkspacePane directory workspaces', () => {
       },
       editor: { available: true, appAvailability: { vscode: true }, detectedAt: 1 },
     })
-    hostInfoStore.setState({
-      snapshot: { homeDir: '/Users/tester', platform: 'darwin', hostname: 'test-host', pid: 1 },
-      status: 'ready',
-      error: null,
-    })
+    seedHostInfoForTest({ homeDir: '/Users/tester' })
 
     const { container } = renderWorkspacePane(workspaceId, {
       kind: 'workspace-root',

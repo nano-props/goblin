@@ -7,6 +7,8 @@ import { SettingsCard, SettingsListItem } from '#/web/components/settings/Settin
 import { openProjectGitHub } from '#/web/app/shell-client.ts'
 import { useT } from '#/web/stores/i18n-vue.ts'
 import { cn } from '#/web/lib/cn.ts'
+import { hostInfoStore, selectHostBuildInfo } from '#/web/stores/host-info.ts'
+import { useStoreSelector } from '#/web/stores/store-selector.ts'
 
 const appIconUrl = new URL('../../../../../assets/icon.png', import.meta.url).href
 
@@ -14,7 +16,7 @@ export const AboutSection = defineComponent({
   name: 'AboutSection',
   setup() {
     const t = useT()
-    const commit = __BUILD_INFO__.commit
+    const build = useStoreSelector(hostInfoStore, selectHostBuildInfo)
 
     return () => (
       <SettingsCard as="ul">
@@ -31,7 +33,7 @@ export const AboutSection = defineComponent({
           <div class="min-w-0 flex-1">
             <span class="truncate text-sm font-medium text-foreground">{t('about.version')}</span>
           </div>
-          <span class="shrink-0 font-mono text-xs text-muted-foreground">{__APP_VERSION__}</span>
+          <span class="shrink-0 font-mono text-xs text-muted-foreground">{build.value.version}</span>
         </SettingsListItem>
         <SettingsListItem as="li" size="xl">
           <span class="flex size-8 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
@@ -40,8 +42,8 @@ export const AboutSection = defineComponent({
           <div class="min-w-0 flex-1">
             <span class="truncate text-sm font-medium text-foreground">{t('about.build')}</span>
           </div>
-          <span class={cn('shrink-0 text-xs text-muted-foreground', commit ? 'font-mono' : 'font-sans')}>
-            {commit || t('about.build.unknown')}
+          <span class={cn('shrink-0 text-xs text-muted-foreground', build.value.commit ? 'font-mono' : 'font-sans')}>
+            {build.value.commit ?? t('about.build.unknown')}
           </span>
         </SettingsListItem>
         <SettingsListItem as="li" size="xl">

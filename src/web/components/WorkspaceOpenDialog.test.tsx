@@ -8,7 +8,7 @@ import type { AppNavigationActions } from '#/web/app/navigation/actions.ts'
 import { AppNavigationProvider } from '#/web/app/navigation/context.tsx'
 import { appNavigationActionsForTest } from '#/web/test-utils/app-navigation.ts'
 import { setClientBridgeForTests } from '#/web/bridge/client.ts'
-import { hostInfoStore } from '#/web/stores/host-info.ts'
+import { seedHostInfoForTest } from '#/web/test-utils/host-info.ts'
 import { workspacesStore } from '#/web/stores/workspaces/store.ts'
 import type { WorkspaceMembershipActions } from '#/web/stores/workspaces/types.ts'
 import { resetWorkspacesStore } from '#/web/test-utils/repo-store.ts'
@@ -39,11 +39,7 @@ beforeEach(() => {
     },
   })
 
-  hostInfoStore.setState({
-    snapshot: { homeDir: '/Users/tester', platform: 'darwin', hostname: 'test', pid: 1 },
-    status: 'ready',
-    error: null,
-  })
+  seedHostInfoForTest({ homeDir: '/Users/tester', hostname: 'test' })
 })
 
 afterEach(() => {

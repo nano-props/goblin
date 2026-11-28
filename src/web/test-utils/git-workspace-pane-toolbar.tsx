@@ -59,7 +59,7 @@ import { terminalProjectionHydrationStore } from '#/web/stores/terminal-projecti
 import type { WorkspacePaneRoute } from '#/web/app/navigation/route-model.ts'
 import { terminalExecutionPath, terminalSessionCoordinates, type TerminalSessionBase } from '#/shared/terminal-types.ts'
 import { canonicalWorkspaceLocator } from '#/shared/workspace-locator.ts'
-import { hostInfoStore } from '#/web/stores/host-info.ts'
+import { seedHostInfoForTest } from '#/web/test-utils/host-info.ts'
 import { installWorkspacePaneTabsTestBridge } from '#/web/test-utils/workspace-pane-bridge.ts'
 import type { WorkspaceState } from '#/web/stores/workspaces/types.ts'
 import type { RepoRemoteInfo } from '#/shared/git-types.ts'
@@ -241,11 +241,7 @@ beforeEach(() => {
   workspaceExternalAppMocks.openWorkspaceEditor.mockImplementation(async () => ({ ok: true, message: '' }))
   workspaceExternalAppMocks.openWorkspaceInFinder.mockReset()
   workspaceExternalAppMocks.openWorkspaceInFinder.mockImplementation(async () => ({ ok: true, message: '' }))
-  hostInfoStore.setState({
-    snapshot: { homeDir: '/Users/tester', platform: 'darwin', hostname: 'test-host', pid: 1 },
-    status: 'ready',
-    error: null,
-  })
+  seedHostInfoForTest({ homeDir: '/Users/tester' })
   resetWorkspacesStore()
   workspacePaneTabsTestBridge = installWorkspacePaneTabsTestBridge()
   // T6.1: the toolbar reads `isInitialSyncInFlight` from
@@ -263,11 +259,7 @@ afterEach(() => {
   toastMocks.warning.mockClear()
   appShellMocks.openExternalUrl.mockReset()
   workspaceExternalAppMocks.openWorkspaceInFinder.mockReset()
-  hostInfoStore.setState({
-    snapshot: { homeDir: '/Users/tester', platform: 'darwin', hostname: 'test-host', pid: 1 },
-    status: 'ready',
-    error: null,
-  })
+  seedHostInfoForTest({ homeDir: '/Users/tester' })
   setClientBridgeForTests(null)
   setTerminalSessionCommandBridge(null)
 })

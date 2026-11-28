@@ -74,6 +74,9 @@ const WorkspaceRuntimeCloseSchema = v.object({
   clientId: ClientIdSchema,
 })
 const EmptyBodySchema = v.optional(v.object({}))
+
+export const HOST_PROCEDURE_SCHEMAS = { info: v.strictObject({}) } as const
+
 const GoblinCommandArgsSchema = v.pipe(v.array(v.pipe(v.string(), v.maxLength(64))), v.maxLength(2))
 const GoblinViewCommandPayloadSchema = v.strictObject({ args: GoblinCommandArgsSchema })
 const GoblinTerminalCommandPayloadSchema = v.strictObject({

@@ -47,9 +47,10 @@ describe('public command line', () => {
     },
   )
 
-  test.each(['--version', '-v'])('prints the package version for %s', async (flag) => {
+  test.each(['--version', '-v'])('prints the package version and available commit for %s', async (flag) => {
+    const git = await execa('git', ['rev-parse', '--short', 'HEAD'], { reject: false })
     const result = await execa('bun', ['src/server/main.ts', flag], { timeout: 5000 })
-    expect(result.stdout).toBe(packageJson.version)
+    expect(result.stdout).toBe(git.failed ? packageJson.version : `${packageJson.version} (${git.stdout})`)
     expect(result.stderr).toBe('')
   })
 

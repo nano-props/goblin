@@ -5,6 +5,7 @@ import { hostInfoStore } from '#/web/stores/host-info.ts'
 import { mockFetch } from '#/test-utils/fetch-mock.ts'
 
 const fetchMock = mockFetch()
+const build = { version: '1.2.3', commit: 'abcdef12' }
 
 describe('hostInfoStore', () => {
   beforeEach(() => {
@@ -20,6 +21,7 @@ describe('hostInfoStore', () => {
         platform: 'darwin',
         hostname: 'tester-host',
         pid: 1,
+        build,
       }),
     })
 
@@ -31,23 +33,22 @@ describe('hostInfoStore', () => {
       platform: 'darwin',
       hostname: 'tester-host',
       pid: 1,
+      build,
     })
     expect(hostInfoStore.getState().status).toBe('ready')
     expect(hostInfoStore.getState().error).toBeNull()
     expect(fetchMock).toHaveBeenCalledTimes(1)
     const url = fetchMock.mock.calls[0]?.[0]
     const urlString = typeof url === 'string' ? url : (url as URL).toString()
-    // `fetchServerJson` resolves the path against `window.location.origin`
-    // (or the test jsdom's `http://localhost:3000`); the path itself
-    // is what we care about.
     expect(urlString).toContain('/api/host')
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ method: 'POST', body: '{}' })
   })
 
   test('preserves network failure as an error until a successful retry', async () => {
     const failure = new Error('network down')
     fetchMock.mockRejectedValueOnce(failure).mockResolvedValueOnce({
       ok: true,
-      json: async () => ({ homeDir: '/Users/recovered', platform: 'darwin', hostname: 'host', pid: 2 }),
+      json: async () => ({ homeDir: '/Users/recovered', platform: 'darwin', hostname: 'host', pid: 2, build }),
     })
 
     await expect(hostInfoStore.getState().hydrate()).rejects.toMatchObject({
@@ -94,7 +95,7 @@ describe('hostInfoStore', () => {
 
   test('returns the cached snapshot via the homeDirectory / getPlatform helpers', async () => {
     hostInfoStore.setState({
-      snapshot: { homeDir: '/Users/cached', platform: 'linux', hostname: 'cache', pid: 7 },
+      snapshot: { homeDir: '/Users/cached', platform: 'linux', hostname: 'cache', pid: 7, build },
       status: 'ready',
       error: null,
     })

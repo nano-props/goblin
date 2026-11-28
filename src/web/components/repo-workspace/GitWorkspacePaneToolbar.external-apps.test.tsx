@@ -17,7 +17,7 @@ import {
 } from '#/web/workspace-pane/workspace-pane-filesystem-target.ts'
 import { workspaceIdForTest } from '#/test-utils/workspace-id.ts'
 import { canonicalWorkspaceLocator } from '#/shared/workspace-locator.ts'
-import { hostInfoStore } from '#/web/stores/host-info.ts'
+import { seedHostInfoForTest } from '#/web/test-utils/host-info.ts'
 import { settingsSnapshotQueryKey } from '#/web/settings/query-cache.ts'
 import {
   REPO_ID,
@@ -235,11 +235,7 @@ describe('GitWorkspacePaneToolbar external-apps', () => {
   })
 
   test('hides the external app launcher when no local external apps are available', async () => {
-    hostInfoStore.setState({
-      snapshot: { homeDir: '/Users/tester', platform: 'win32', hostname: 'test-host', pid: 1 },
-      status: 'ready',
-      error: null,
-    })
+    seedHostInfoForTest({ homeDir: '/Users/tester', platform: 'win32' })
     runtimeExternalAppSettings.value = {
       terminalAvailable: false,
       terminalAppAvailability: { ghostty: false, terminal: false, windowsTerminal: false },

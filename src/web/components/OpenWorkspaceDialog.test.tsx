@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { renderInJsdom } from '#/test-utils/render.tsx'
 import { OpenWorkspaceDialog } from '#/web/components/OpenWorkspaceDialog.tsx'
 import { setClientBridgeForTests } from '#/web/bridge/client.ts'
-import { hostInfoStore } from '#/web/stores/host-info.ts'
+import { seedHostInfoForTest } from '#/web/test-utils/host-info.ts'
 import type { OpenWorkspaceResult } from '#/web/stores/workspaces/types.ts'
 
 const mocks = vi.hoisted(() => ({
@@ -35,11 +35,7 @@ beforeEach(() => {
   // `hostInfoStore`. Seed the store directly so the dialog's
   // tilde resolution and platform branching work without
   // mocking `fetch`.
-  hostInfoStore.setState({
-    snapshot: { homeDir: '/Users/tester', platform: 'darwin', hostname: 'test', pid: 1 },
-    status: 'ready',
-    error: null,
-  })
+  seedHostInfoForTest({ homeDir: '/Users/tester', hostname: 'test' })
 })
 
 afterEach(() => {

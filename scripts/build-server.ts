@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import { existsSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
+import { readSourceCommit } from '#/server/build-info.ts'
 
 const repoRoot = path.resolve(import.meta.dirname, '..')
 process.chdir(repoRoot)
@@ -13,9 +14,10 @@ const result = await Bun.build({
   entrypoints: ['src/server/main.ts'],
   target: 'bun',
   minify: true,
+  define: { __BUILD_COMMIT__: JSON.stringify(readSourceCommit()) },
   compile: {
     outfile: 'dist/goblin',
-    assets: ['dist/web', 'package.json'],
+    assets: ['dist/web'],
     autoloadDotenv: false,
     autoloadBunfig: false,
   },

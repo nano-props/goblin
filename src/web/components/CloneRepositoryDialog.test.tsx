@@ -4,7 +4,7 @@ import { flushTestUpdates } from '#/test-utils/render.tsx'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { CloneRepositoryDialog, type CloneRepositoryInput } from '#/web/components/CloneRepositoryDialog.tsx'
 import { setClientBridgeForTests } from '#/web/bridge/client.ts'
-import { hostInfoStore } from '#/web/stores/host-info.ts'
+import { seedHostInfoForTest } from '#/web/test-utils/host-info.ts'
 import type { CloneRepoResult } from '#/shared/api-types.ts'
 import { renderInJsdom } from '#/test-utils/render.tsx'
 import { CodedError } from '#/shared/coded-error.ts'
@@ -26,11 +26,7 @@ beforeEach(() => {
   // `hostInfoStore`. Seed the store directly so the dialog's
   // default parent dir (`~/Developer`) resolves correctly without
   // mocking `fetch('/api/host')`.
-  hostInfoStore.setState({
-    snapshot: { homeDir: '/Users/tester', platform: 'darwin', hostname: 'test', pid: 1 },
-    status: 'ready',
-    error: null,
-  })
+  seedHostInfoForTest({ homeDir: '/Users/tester', hostname: 'test' })
 })
 
 afterEach(() => {

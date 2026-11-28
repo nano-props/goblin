@@ -29,7 +29,7 @@ const mockedFetch = vi.mocked(getRemotePathSuggestions)
 const mockedLocalFetch = vi.mocked(getLocalDirectoryPathSuggestions)
 
 beforeEach(() => {
-  seedHostInfoForTest({ homeDir: '/home/test', platform: 'linux', hostname: 'test-host', pid: 1 })
+  seedHostInfoForTest({ homeDir: '/home/test', platform: 'linux' })
   // Default no-op so the debounced fetch in the hook settles without
   // hitting the network. Per-test mocks override this.
   mockedFetch.mockResolvedValue([])

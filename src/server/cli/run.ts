@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { printHelp } from '#/server/cli/help.ts'
-import { readPackageVersion } from '#/server/cli/package-version.ts'
+import { getBuildInfo } from '#/server/build-info.ts'
 
 // Each mode has its own process and dependencies. In particular, a PTY worker
 // or `g` command must not initialize the server's repositories or schedulers.
@@ -27,7 +27,8 @@ export async function runCli(args: string[]): Promise<void> {
     return
   }
   if (args.length === 1 && (args[0] === '--version' || args[0] === '-v')) {
-    console.log(readPackageVersion())
+    const { version, commit } = getBuildInfo()
+    console.log(commit ? `${version} (${commit})` : version)
     return
   }
   if (args[0] !== 'serve' && args[0] !== 'open') {
@@ -48,7 +49,7 @@ export async function runCli(args: string[]): Promise<void> {
   const command = compiled ? [process.execPath] : [process.execPath, path.join(root, 'src/server/main.ts')]
   const { launchServer } = await import('#/server/launch.ts')
   await launchServer(
-    { command, webRoot: path.join(root, compiled ? 'web' : 'dist/web'), version: readPackageVersion() },
+    { command, webRoot: path.join(root, compiled ? 'web' : 'dist/web'), version: getBuildInfo().version },
     args.slice(1),
   )
 }

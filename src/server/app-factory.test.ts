@@ -294,7 +294,11 @@ describe('server app html static', () => {
     // before the user clears the token gate. The endpoint therefore
     // must not require `x-goblin-access-token` or a session cookie.
     const app = await createTestApp()
-    const response = await app.request(new Request('http://127.0.0.1:32100/api/host'))
+    const response = await app.request('http://127.0.0.1:32100/api/host', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+    })
     expect(response.status).toBe(200)
     const json = (await response.json()) as { homeDir: string; platform: string; hostname: string; pid: number }
     expect(json.homeDir).toBeTypeOf('string')
