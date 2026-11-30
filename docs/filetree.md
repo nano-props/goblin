@@ -40,9 +40,10 @@ Use this document for the workspace-pane filesystem tree and its file actions.
 
 ## Client state
 
-- Expansion, selection, and scroll position are client-owned presentation
-  preferences and may be restored across sessions. Loading and action state are
-  ephemeral.
+- Expansion, selection, scroll position, and the open preview path are
+  client-owned presentation preferences and may be restored across sessions.
+  A restored preview reads the current file. Preview contents, loading, and
+  action state are ephemeral.
 - A remembered expansion participates in restored reads and visible read status
   only while all of its ancestor directories are expanded.
 - Each filesystem execution target owns one read lifecycle. Changing the target
@@ -62,8 +63,8 @@ Use this document for the workspace-pane filesystem tree and its file actions.
   the tree. Narrow panes stack the tree above the preview.
 - Preview reads are scoped to the opened file and execution target. Closing or
   replacing the preview cancels the read. A refreshed tree dismisses the preview
-  when the file is no longer listed. Reload explicitly reads the current file
-  again.
+  when a complete directory read confirms that the file is no longer listed.
+  Reload explicitly reads the current file again.
 - The server returns up to 256 KiB of UTF-8 text or an inline PNG, JPEG, GIF,
   or WebP image up to 8 MiB. The server checks for text first and identifies
   images by their file signatures. The preview reports truncation, empty

@@ -5,14 +5,14 @@ import { canonicalWorkspaceLocator, workspaceLocatorsShareTransport } from '#/sh
 import { WorkspaceIdSchema } from '#/shared/workspace-locator-schema.ts'
 import { parseWorkspacePaneTabsTargetIdentityKey } from '#/shared/workspace-pane-tabs-target.ts'
 
+const FiletreeKeySchema = v.pipe(
+  v.string(),
+  v.nonEmpty(),
+  v.check((value) => !value.includes('\0')),
+)
+
 const CanonicalKeyArraySchema = v.pipe(
-  v.array(
-    v.pipe(
-      v.string(),
-      v.nonEmpty(),
-      v.check((value) => !value.includes('\0')),
-    ),
-  ),
+  v.array(FiletreeKeySchema),
   v.check((value) => new Set(value).size === value.length, 'duplicate persisted keys'),
 )
 
@@ -20,12 +20,13 @@ const FiletreeSessionViewStateSchema = v.strictObject({
   selectedKeys: CanonicalKeyArraySchema,
   expandedKeys: CanonicalKeyArraySchema,
   topVisibleRowIndex: v.pipe(v.number(), v.finite(), v.minValue(0), v.integer()),
+  previewPath: v.optional(FiletreeKeySchema),
 })
 
 export const ClientWorkspaceStateSchema = v.pipe(
   v.strictObject({
     restoredWorkspaceId: v.nullable(WorkspaceIdSchema),
-    showActiveWorkspaceOnly: v.optional(v.boolean(), false),
+    showActiveWorkspaceOnly: v.boolean(),
     zenMode: v.boolean(),
     workspacePaneSize: v.pipe(
       v.number(),
@@ -48,7 +49,7 @@ export const ClientWorkspaceStateSchema = v.pipe(
   v.check(hasCanonicalClientWorkspaceIdentities, 'invalid client workspace identity'),
 )
 
-export function decodeCurrentClientWorkspaceState(value: unknown): ClientWorkspaceState {
+function decodeClientWorkspaceState(value: unknown): ClientWorkspaceState {
   return v.parse(ClientWorkspaceStateSchema, value)
 }
 
@@ -60,7 +61,7 @@ export function decodeCurrentClientWorkspaceState(value: unknown): ClientWorkspa
  * invalid snapshot recovers.
  */
 export function parseClientWorkspaceStateJson(raw: string): ClientWorkspaceState {
-  return decodeCurrentClientWorkspaceState(JSON.parse(raw))
+  return decodeClientWorkspaceState(JSON.parse(raw))
 }
 
 export function isClientWorkspaceStateDecodeError(error: unknown): boolean {
@@ -68,7 +69,7 @@ export function isClientWorkspaceStateDecodeError(error: unknown): boolean {
 }
 
 export function stringifyClientWorkspaceState(state: ClientWorkspaceState): string {
-  return JSON.stringify(decodeCurrentClientWorkspaceState(state))
+  return JSON.stringify(decodeClientWorkspaceState(state))
 }
 
 function hasCanonicalClientWorkspaceIdentities(state: ClientWorkspaceState): boolean {

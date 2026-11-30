@@ -43,6 +43,7 @@ import type {
 } from '#/web/terminal/components/types.ts'
 import { appQueryClient } from '#/web/app/query-client.ts'
 import { workspaceFilesystemTreeChildrenQueryKey } from '#/web/workspaces/filesystem/query.ts'
+import { restoreFiletreeViewStateFromSession } from '#/web/workspaces/filesystem/session-state.ts'
 import { renderInJsdom } from '#/test-utils/render.tsx'
 import type {
   WorkspaceFilePreview,
@@ -397,6 +398,7 @@ describe('GitWorkspacePaneContent filesystem-terminal', () => {
     await userEvent.setup().dblClick(row)
     const preview = await screen.findByRole('region', { name: 'filetree.preview' })
     expect(await within(preview).findByText('example')).toBeTruthy()
+    expect(document.activeElement).toBe(within(preview).getByRole('heading', { name: 'README.md' }))
     const panel = screen.getByRole('tabpanel')
     expect(panel.contains(row) && panel.contains(preview)).toBe(true)
     expect(filetreeClientMocks.getWorkspaceFilePreview).toHaveBeenCalledWith(
@@ -446,6 +448,59 @@ describe('GitWorkspacePaneContent filesystem-terminal', () => {
 
     await user.click(screen.getByRole('button', { name: 'filetree.preview-close' }))
     expect(screen.queryByRole('img', { name: 'sample.png' })).toBeNull()
+  })
+
+  test('restores a nested preview while its directory loads and keeps it closed after dismissal', async () => {
+    const user = userEvent.setup()
+    const workspaceId = workspaceIdForTest('goblin+file:///tmp/restored-preview-workspace')
+    const children = Promise.withResolvers<WorkspaceFilesystemTreeResult>()
+    filetreeClientMocks.getWorkspaceFilesystemTree.mockImplementation((_target, options) =>
+      options.prefix === 'docs' ? children.promise : Promise.resolve(filesystemTree(cleanDirectoryNode('docs'))),
+    )
+    restoreFiletreeViewStateFromSession({
+      [workspaceId]: {
+        [workspaceId]: {
+          selectedKeys: ['docs'],
+          expandedKeys: ['docs'],
+          topVisibleRowIndex: 0,
+          previewPath: 'docs/example.txt',
+        },
+      },
+    })
+
+    const surface = () => (
+      <VueQueryClientScope client={appQueryClient}>
+        <WorkspaceFilesystemTabPanel
+          location={workspacePaneLocationForRoot(workspaceId, 'runtime-restored-preview')}
+          capabilities={{
+            files: { read: true, write: false },
+            terminal: { available: false },
+            git: { status: 'unavailable' },
+          }}
+        />
+      </VueQueryClientScope>
+    )
+    const view = renderInJsdom(surface())
+
+    expect(await screen.findByRole('treeitem', { name: 'docs' })).toBeTruthy()
+    const preview = await screen.findByRole('region', { name: 'filetree.preview' })
+    expect(await within(preview).findByText('example')).toBeTruthy()
+    expect(preview.contains(document.activeElement)).toBe(false)
+    expect(filetreeClientMocks.getWorkspaceFilePreview).toHaveBeenCalledWith(
+      { kind: 'workspace-root', workspaceId, workspaceRuntimeId: 'runtime-restored-preview' },
+      'docs/example.txt',
+      expect.any(AbortSignal),
+    )
+
+    await flushTestUpdates(() => children.resolve(filesystemTree(cleanFileNode('docs/example.txt', 'docs'))))
+    expect(await screen.findByRole('treeitem', { name: 'example.txt' })).toBeTruthy()
+    await user.click(within(preview).getByRole('button', { name: 'filetree.preview-close' }))
+
+    view.unmount()
+    renderInJsdom(surface())
+    expect(await screen.findByRole('treeitem', { name: 'example.txt' })).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'filetree.preview' })).toBeNull()
+    expect(filetreeClientMocks.getWorkspaceFilePreview).toHaveBeenCalledTimes(1)
   })
 
   test('previews read-only workspace files and ignores a replaced preview response', async () => {

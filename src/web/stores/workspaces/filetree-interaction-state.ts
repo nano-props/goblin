@@ -5,6 +5,7 @@ export interface FiletreeInteractionSnapshot {
   readonly selectedKeys: readonly string[]
   readonly expandedKeys: readonly string[]
   readonly topVisibleRowIndex: number
+  readonly previewPath?: string
 }
 
 interface FiletreeInteractionState {
@@ -16,6 +17,7 @@ interface FiletreeInteractionActions {
   readonly setExpandedKeys: (scopeKey: string, keys: readonly string[]) => void
   readonly setExpandedKey: (scopeKey: string, key: string, expanded: boolean) => void
   readonly setTopVisibleRowIndex: (scopeKey: string, topVisibleRowIndex: number) => void
+  readonly setPreviewPath: (scopeKey: string, previewPath: string | undefined) => void
   readonly restoreViewState: (interactionByScope: Readonly<Record<string, FiletreeInteractionSnapshot>>) => void
   readonly pruneKeys: (scopeKey: string, validKeys: ReadonlySet<string>, loadedPrefixes?: ReadonlySet<string>) => void
 }
@@ -71,6 +73,8 @@ export const filetreeInteractionStore = createStore<FiletreeInteractionStore>()(
         topVisibleRowIndex: normalizeTopVisibleRowIndex(topVisibleRowIndex),
       }),
     ),
+  setPreviewPath: (scopeKey, previewPath) =>
+    set((state) => updateInteractionSnapshot(state, scopeKey, { previewPath })),
   restoreViewState: (interactionByScope) =>
     set({
       interactionByScope: normalizedInteractionByScope(interactionByScope),
@@ -92,15 +96,18 @@ function updateInteractionSnapshot(
   patch: Partial<FiletreeInteractionSnapshot>,
 ): FiletreeInteractionState {
   const current = state.interactionByScope[scopeKey] ?? EMPTY_SNAPSHOT
+  const previewPath = 'previewPath' in patch ? patch.previewPath : current.previewPath
   const next: FiletreeInteractionSnapshot = {
     selectedKeys: patch.selectedKeys ?? current.selectedKeys,
     expandedKeys: patch.expandedKeys ?? current.expandedKeys,
     topVisibleRowIndex: patch.topVisibleRowIndex ?? current.topVisibleRowIndex,
+    ...(previewPath === undefined ? {} : { previewPath }),
   }
   if (
     arraysEqual(current.selectedKeys, next.selectedKeys) &&
     arraysEqual(current.expandedKeys, next.expandedKeys) &&
-    current.topVisibleRowIndex === next.topVisibleRowIndex
+    current.topVisibleRowIndex === next.topVisibleRowIndex &&
+    current.previewPath === next.previewPath
   ) {
     return state
   }
@@ -122,6 +129,7 @@ function normalizedInteractionByScope(
       selectedKeys: normalizeKeys(snapshot.selectedKeys),
       expandedKeys: normalizeKeys(snapshot.expandedKeys),
       topVisibleRowIndex: normalizeTopVisibleRowIndex(snapshot.topVisibleRowIndex),
+      ...(snapshot.previewPath === undefined ? {} : { previewPath: snapshot.previewPath }),
     }
   }
   return normalized

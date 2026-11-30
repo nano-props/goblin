@@ -67,16 +67,18 @@ const ExecutionTargetFilesystemTabPanel = defineComponent<ExecutionTargetFilesys
       target: props.executionTarget,
       expandedKeys: () => interactionSnapshot.value.expandedKeys,
     })
-    const { setSelectedKeys, setExpandedKey, setTopVisibleRowIndex, pruneKeys } = filetreeInteractionStore.getState()
+    const { setSelectedKeys, setExpandedKey, setTopVisibleRowIndex, setPreviewPath, pruneKeys } =
+      filetreeInteractionStore.getState()
     const initialTopVisibleRowIndex = interactionSnapshot.value.topVisibleRowIndex
-    const previewPath = ref<string>()
+    const previewPath = computed(() => interactionSnapshot.value.previewPath)
     const filetreePanel = ref<HTMLDivElement | null>(null)
+    let focusNewPreview = false
 
     function closePreview(): void {
       const panel = filetreePanel.value
       const focusedElement = document.activeElement
       const restoreFocus = panel?.parentElement?.contains(focusedElement) && !panel.contains(focusedElement)
-      previewPath.value = undefined
+      setPreviewPath(interactionScopeKey, undefined)
       if (!restoreFocus) return
       void nextTick(() => {
         if (!panel?.isConnected || previewPath.value) return
@@ -90,11 +92,14 @@ const ExecutionTargetFilesystemTabPanel = defineComponent<ExecutionTargetFilesys
     }
 
     watch(
-      () => result.tree,
-      (tree) => {
+      () => {
         const path = previewPath.value
-        if (tree && path && !tree.nodes.some((node) => node.kind === 'file' && node.path === path)) closePreview()
+        return path && result.isFileMissing(path) ? path : undefined
       },
+      (missingPath) => {
+        if (missingPath) closePreview()
+      },
+      { immediate: true },
     )
 
     function downloadFile(path: string): void {
@@ -156,7 +161,8 @@ const ExecutionTargetFilesystemTabPanel = defineComponent<ExecutionTargetFilesys
                 scrollRestoreReady={result.expandedDirectoryReadsSettled}
                 onTopVisibleRowIndexChange={updateTopVisibleRowIndex}
                 onOpenFile={(file) => {
-                  previewPath.value = file.path
+                  focusNewPreview = true
+                  setPreviewPath(interactionScopeKey, file.path)
                 }}
                 onDownloadFile={(file) => downloadFile(file.path)}
                 onRequestTrashFile={props.capabilities.files.write ? requestTrashFile : undefined}
@@ -167,6 +173,7 @@ const ExecutionTargetFilesystemTabPanel = defineComponent<ExecutionTargetFilesys
                 key={path}
                 target={props.executionTarget}
                 path={path}
+                focusOnMount={focusNewPreview}
                 onClose={closePreview}
                 onDownload={() => downloadFile(path)}
               />

@@ -1,4 +1,4 @@
-import type { ClientWorkspaceState, FiletreeSessionViewState } from '#/shared/api-types.ts'
+import type { ClientWorkspaceState } from '#/shared/api-types.ts'
 import {
   filetreeInteractionScopeKey,
   parseFiletreeInteractionScopeKey,
@@ -31,12 +31,16 @@ export function persistedFiletreeViewStateByFilesystemTargetByWorkspaceForSessio
     if (!scope || !openWorkspaceIds.has(scope.workspaceId)) continue
     const workspace = workspaces[scope.workspaceId]
     if (!workspace || !knownFilesystemRootPaths(scope.workspaceId, workspace).has(scope.rootPath)) continue
-    const viewState = sessionViewStateFromInteractionSnapshot(snapshot)
-    if (!hasRestorableFiletreeViewState(viewState)) continue
+    if (!hasRestorableFiletreeViewState(snapshot)) continue
     byWorkspace[scope.workspaceId] ??= {}
     const filesystemTargetId = workspaceLocatorForPath(scope.workspaceId, scope.rootPath)
     if (!filesystemTargetId) continue
-    byWorkspace[scope.workspaceId][filesystemTargetId] = viewState
+    byWorkspace[scope.workspaceId][filesystemTargetId] = {
+      selectedKeys: [...snapshot.selectedKeys],
+      expandedKeys: [...snapshot.expandedKeys],
+      topVisibleRowIndex: snapshot.topVisibleRowIndex,
+      ...(snapshot.previewPath === undefined ? {} : { previewPath: snapshot.previewPath }),
+    }
   }
   return byWorkspace
 }
@@ -60,26 +64,19 @@ function interactionByScopeFromSessionViewState(
       if (!workspaceLocatorsShareTransport(workspaceId, filesystemTargetId)) continue
       const filesystemTargetPath = parseCanonicalWorkspaceLocator(filesystemTargetId)?.path
       if (!filesystemTargetPath) continue
-      interactionByScope[filetreeInteractionScopeKey(workspaceId, filesystemTargetPath)] = {
-        selectedKeys: viewState.selectedKeys,
-        expandedKeys: viewState.expandedKeys,
-        topVisibleRowIndex: viewState.topVisibleRowIndex,
-      }
+      interactionByScope[filetreeInteractionScopeKey(workspaceId, filesystemTargetPath)] = viewState
     }
   }
   return interactionByScope
 }
 
-function sessionViewStateFromInteractionSnapshot(snapshot: FiletreeInteractionSnapshot): FiletreeSessionViewState {
-  return {
-    selectedKeys: [...snapshot.selectedKeys],
-    expandedKeys: [...snapshot.expandedKeys],
-    topVisibleRowIndex: snapshot.topVisibleRowIndex,
-  }
-}
-
-function hasRestorableFiletreeViewState(viewState: FiletreeSessionViewState): boolean {
-  return viewState.selectedKeys.length > 0 || viewState.expandedKeys.length > 0 || viewState.topVisibleRowIndex > 0
+function hasRestorableFiletreeViewState(viewState: FiletreeInteractionSnapshot): boolean {
+  return (
+    viewState.selectedKeys.length > 0 ||
+    viewState.expandedKeys.length > 0 ||
+    viewState.topVisibleRowIndex > 0 ||
+    viewState.previewPath !== undefined
+  )
 }
 
 function knownFilesystemRootPaths(

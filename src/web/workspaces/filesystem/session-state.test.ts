@@ -106,4 +106,28 @@ describe('filetree-session-state', () => {
       },
     })
   })
+
+  test('persists a preview independently of selection and forgets it when closed', () => {
+    const scopeKey = filetreeInteractionScopeKey(PLAIN_WORKSPACE_ID, '/tmp/plain-workspace')
+    const persist = () =>
+      persistedFiletreeViewStateByFilesystemTargetByWorkspaceForSession(
+        filetreeInteractionStore.getState().interactionByScope,
+        { [PLAIN_WORKSPACE_ID]: {} },
+        [PLAIN_WORKSPACE_ID],
+      )
+
+    filetreeInteractionStore.getState().setPreviewPath(scopeKey, 'example.png')
+    const saved = persist()
+    expect(saved[PLAIN_WORKSPACE_ID]?.[PLAIN_WORKSPACE_ID]).toMatchObject({
+      selectedKeys: [],
+      previewPath: 'example.png',
+    })
+
+    resetFiletreeInteractionStore()
+    restoreFiletreeViewStateFromSession(saved)
+    expect(filetreeInteractionStore.getState().interactionByScope[scopeKey]?.previewPath).toBe('example.png')
+
+    filetreeInteractionStore.getState().setPreviewPath(scopeKey, undefined)
+    expect(persist()).toEqual({})
+  })
 })

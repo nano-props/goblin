@@ -40,6 +40,7 @@ export interface UseWorkspaceFilesystemTreeResult {
   readonly loadingKeys: ReadonlySet<string>
   readonly loadedPrefixes: ReadonlySet<string>
   readonly expandedDirectoryReadsSettled: boolean
+  isFileMissing(path: string): boolean
   loadChildren(prefix: string): Promise<void>
   refresh(): void
 }
@@ -161,6 +162,21 @@ export function useWorkspaceFilesystemTree(input: UseWorkspaceFilesystemTreeInpu
     void refetch({ cancelRefetch: false })
   }
 
+  function isFileMissing(path: string): boolean {
+    const state = treeState.value
+    let child = path
+    while (true) {
+      const parent = parentPrefix(child)
+      if (state.loadedPrefixes.has(parent)) {
+        const node = state.nodesById.get(child)
+        if (node) return node.kind !== (child === path ? 'file' : 'directory')
+        if (!state.truncatedPrefixes.has(parent)) return true
+      }
+      if (!parent) return false
+      child = parent
+    }
+  }
+
   return reactive({
     tree: computed(() => (rootData.value ? treeState.value.result : null)),
     isInitialLoading: computed(() => isPending.value),
@@ -171,6 +187,7 @@ export function useWorkspaceFilesystemTree(input: UseWorkspaceFilesystemTreeInpu
     loadingKeys: computed(() => expansionProjection.value.visibleLoadingPrefixes),
     loadedPrefixes: computed(() => treeState.value.loadedPrefixes),
     expandedDirectoryReadsSettled: computed(() => expansionProjection.value.readsSettled),
+    isFileMissing,
     loadChildren: readChildren,
     refresh,
   })

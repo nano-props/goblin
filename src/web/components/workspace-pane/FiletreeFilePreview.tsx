@@ -11,6 +11,7 @@ import { getWorkspaceFilePreview } from '#/web/workspaces/filesystem/client.ts'
 interface FiletreeFilePreviewProps {
   target: WorkspacePaneFilesystemExecutionTarget
   path: string
+  focusOnMount: boolean
   onClose: () => void
   onDownload: () => void
 }
@@ -26,7 +27,7 @@ const PREVIEW_READ_ERROR_KEYS: ReadonlySet<string> = new Set([
 
 export const FiletreeFilePreview = defineComponent<FiletreeFilePreviewProps>({
   name: 'FiletreeFilePreview',
-  props: ['target', 'path', 'onClose', 'onDownload'],
+  props: ['target', 'path', 'focusOnMount', 'onClose', 'onDownload'],
 
   setup(props) {
     const t = useT()
@@ -34,11 +35,11 @@ export const FiletreeFilePreview = defineComponent<FiletreeFilePreviewProps>({
     const state = shallowRef<PreviewState>({ kind: 'loading' })
     let pending: AbortController | undefined
 
-    async function load(): Promise<void> {
+    async function load(focus: boolean): Promise<void> {
       if (pending) return
       const request = new AbortController()
       pending = request
-      heading.value?.focus({ preventScroll: true })
+      if (focus) heading.value?.focus({ preventScroll: true })
       state.value = { kind: 'loading' }
       try {
         const preview = await getWorkspaceFilePreview(props.target, props.path, request.signal)
@@ -55,7 +56,8 @@ export const FiletreeFilePreview = defineComponent<FiletreeFilePreviewProps>({
       }
     }
 
-    onMounted(load)
+    const reload = () => load(true)
+    onMounted(() => load(props.focusOnMount))
     onBeforeUnmount(() => pending?.abort())
 
     return () => {
@@ -91,7 +93,7 @@ export const FiletreeFilePreview = defineComponent<FiletreeFilePreviewProps>({
               title={refreshLabel}
               aria-label={refreshLabel}
               disabled={preview.kind === 'loading'}
-              onClick={load}
+              onClick={reload}
             >
               <RefreshCw />
             </Button>
@@ -158,7 +160,7 @@ export const FiletreeFilePreview = defineComponent<FiletreeFilePreviewProps>({
               {preview.kind === 'error' && (
                 <div class="space-y-2">
                   <p role="alert">{t(preview.messageKey)}</p>
-                  <Button type="button" onClick={load}>
+                  <Button type="button" onClick={reload}>
                     {t('error.try-again')}
                   </Button>
                 </div>

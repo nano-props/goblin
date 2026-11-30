@@ -13,13 +13,9 @@ describe('client workspace state JSON codec', () => {
     expect(parseClientWorkspaceStateJson(serialized)).toEqual(state)
   })
 
-  test('defaults the workspace filter to all when omitted from a saved snapshot', () => {
-    const { showActiveWorkspaceOnly, ...snapshot } = defaultClientWorkspaceState()
-
-    expect(parseClientWorkspaceStateJson(JSON.stringify(snapshot))).toEqual({
-      ...snapshot,
-      showActiveWorkspaceOnly,
-    })
+  test('requires the workspace filter in a saved snapshot', () => {
+    const snapshot = { ...defaultClientWorkspaceState(), showActiveWorkspaceOnly: undefined }
+    expect(() => parseClientWorkspaceStateJson(JSON.stringify(snapshot))).toThrow()
   })
 
   test('rejects a version envelope instead of creating a second persistence format', () => {

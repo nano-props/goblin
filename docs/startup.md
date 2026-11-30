@@ -110,8 +110,9 @@ authoritative server state never depends on an unloading document.
 
 - The server persists workspace membership and restart-durable static pane
   layout. Live runtime sessions remain projection-only.
-- The client persists only client-owned presentation and navigation state in
-  browser localStorage.
+- The client stores one presentation and navigation snapshot in browser
+  localStorage under `goblin.workspace-view`. File tree state is scoped to a
+  workspace and its filesystem target.
 - Client and server state never become one combined session payload or a
   client-to-server whole-state write.
 - Client persistence stays closed until restore and local hydration complete.

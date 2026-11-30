@@ -73,6 +73,7 @@ export interface FiletreeSessionViewState {
   selectedKeys: string[]
   expandedKeys: string[]
   topVisibleRowIndex: number
+  previewPath?: string
 }
 
 export interface RuntimeSettingsSnapshot extends UserSettings {}

@@ -14,19 +14,19 @@ afterEach(() => vi.restoreAllMocks())
 
 describe('client workspace persistence', () => {
   test('replaces corrupt browser state with defaults', async () => {
-    localStorage.setItem('goblin.workspace', '{broken json')
+    localStorage.setItem('goblin.workspace-view', '{broken json')
     await expect(readClientWorkspaceState()).resolves.toEqual(currentState())
-    expect(JSON.parse(localStorage.getItem('goblin.workspace') ?? '')).toEqual(currentState())
+    expect(JSON.parse(localStorage.getItem('goblin.workspace-view') ?? '')).toEqual(currentState())
   })
 
   test('replaces an empty value once and reads the committed defaults thereafter', async () => {
-    localStorage.setItem('goblin.workspace', '')
+    localStorage.setItem('goblin.workspace-view', '')
     const setItem = vi.spyOn(localStorage, 'setItem')
 
     await expect(readClientWorkspaceState()).resolves.toEqual(currentState())
     await expect(readClientWorkspaceState()).resolves.toEqual(currentState())
 
-    expect(JSON.parse(localStorage.getItem('goblin.workspace') ?? '')).toEqual(currentState())
+    expect(JSON.parse(localStorage.getItem('goblin.workspace-view') ?? '')).toEqual(currentState())
     expect(setItem).toHaveBeenCalledOnce()
   })
 
@@ -44,7 +44,12 @@ describe('client workspace persistence', () => {
       },
       filetreeViewStateByFilesystemTargetByWorkspace: {
         'goblin+file:///repo-a': {
-          'goblin+file:///worktree': { selectedKeys: ['README.md'], expandedKeys: ['src'], topVisibleRowIndex: 7 },
+          'goblin+file:///worktree': {
+            selectedKeys: ['README.md'],
+            expandedKeys: ['src'],
+            topVisibleRowIndex: 7,
+            previewPath: 'src/example.png',
+          },
         },
       },
     })
@@ -52,7 +57,7 @@ describe('client workspace persistence', () => {
     await writeClientWorkspaceState(presentation)
 
     expect(await readClientWorkspaceState()).toEqual(presentation)
-    const raw = JSON.parse(localStorage.getItem('goblin.workspace') ?? '{}')
+    const raw = JSON.parse(localStorage.getItem('goblin.workspace-view') ?? '{}')
     expect(raw).toEqual(presentation)
   })
 
@@ -61,10 +66,10 @@ describe('client workspace persistence', () => {
     ['an obsolete version envelope', { version: 2, state: {} }],
     ['an unknown root field', { ...currentState(), unknownRoot: 'reject' }],
   ])('replaces browser state containing %s', async (_case, invalidState) => {
-    localStorage.setItem('goblin.workspace', JSON.stringify(invalidState))
+    localStorage.setItem('goblin.workspace-view', JSON.stringify(invalidState))
 
     await expect(readClientWorkspaceState()).resolves.toEqual(currentState())
-    expect(JSON.parse(localStorage.getItem('goblin.workspace') ?? '')).toEqual(currentState())
+    expect(JSON.parse(localStorage.getItem('goblin.workspace-view') ?? '')).toEqual(currentState())
   })
 
   test('fails closed when browser storage is unavailable for reads and writes', async () => {
@@ -97,7 +102,7 @@ describe('client workspace persistence', () => {
       zenMode: state.zenMode,
       restoredWorkspaceId: state.restoredWorkspaceId,
     }
-    localStorage.setItem('goblin.workspace', JSON.stringify(reordered))
+    localStorage.setItem('goblin.workspace-view', JSON.stringify(reordered))
 
     await expect(readClientWorkspaceState()).resolves.toEqual(state)
   })
