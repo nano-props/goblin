@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { workspaceIdForTest } from '#/test-utils/workspace-id.ts'
 import { waitForMicrotaskCondition } from '#/test-utils/microtasks.ts'
 import { advanceTimersAndFlush, useFakeTimers } from '#/test-utils/timers.ts'
+import { WORKSPACE_IMAGE_PREVIEW_MAX_BYTES } from '#/shared/workspace-file-preview.ts'
 
 const mocks = vi.hoisted(() => ({
   resolveWorkspaceFilesystemExecution: vi.fn(),
@@ -168,6 +169,23 @@ describe('workspace file download', () => {
 })
 
 describe('workspace file preview', () => {
+  test.each([
+    ['image/png', '89504e470d0a1a0a00000000'],
+    ['image/jpeg', 'ffd8ff000000000000000000'],
+    ['image/gif', '474946383761000000000000'],
+    ['image/gif', '474946383961000000000000'],
+    ['image/webp', '524946460000000057454250'],
+  ])('identifies %s by its signature and preserves the original bytes', async (mediaType, hex) => {
+    const bytes = Buffer.from(hex, 'hex')
+    await writeFile(path.join(root, 'sample'), bytes)
+
+    await expect(readWorkspaceFilePreview(target, 'sample')).resolves.toEqual({
+      kind: 'image',
+      mediaType,
+      base64: bytes.toString('base64'),
+    })
+  })
+
   test('distinguishes empty text and unsupported content', async () => {
     await writeFile(path.join(root, 'empty.txt'), '')
     await writeFile(path.join(root, 'binary.dat'), new Uint8Array([0, 65]))
@@ -182,6 +200,44 @@ describe('workspace file preview', () => {
     await expect(readWorkspaceFilePreview(target, 'invalid.txt')).resolves.toEqual({ kind: 'binary' })
   })
 
+  test('keeps textual content as plain text even when the filename suggests an image', async () => {
+    const text = '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+    await writeFile(path.join(root, 'sample.png'), text)
+
+    await expect(readWorkspaceFilePreview(target, 'sample.png')).resolves.toEqual({
+      kind: 'text',
+      text,
+      truncated: false,
+    })
+  })
+
+  test.each([false, true])('preserves text beginning with a GIF signature (truncated: %s)', async (truncated) => {
+    const text = 'GIF89a is the header of the GIF89a format.' + (truncated ? 'a'.repeat(256 * 1024) : '')
+    await writeFile(path.join(root, 'notes.txt'), text)
+
+    await expect(readWorkspaceFilePreview(target, 'notes.txt')).resolves.toEqual({
+      kind: 'text',
+      text: text.slice(0, 256 * 1024),
+      truncated,
+    })
+  })
+
+  test('returns the whole image at the byte limit and rejects oversized images', async () => {
+    const file = path.join(root, 'large.png')
+    const bytes = Buffer.alloc(WORKSPACE_IMAGE_PREVIEW_MAX_BYTES)
+    bytes.set(Buffer.from('89504e470d0a1a0a', 'hex'))
+    await writeFile(file, bytes)
+
+    const preview = await readWorkspaceFilePreview(target, 'large.png')
+    if (preview.kind !== 'image') throw new Error('Expected image preview')
+    expect(Buffer.from(preview.base64, 'base64').equals(bytes)).toBe(true)
+
+    await writeFile(file, Buffer.concat([bytes, Buffer.from([0])]))
+    await expect(readWorkspaceFilePreview(target, 'large.png')).rejects.toMatchObject({
+      message: 'filetree.preview-image-too-large',
+    })
+  })
+
   test('reports complete text when the file is exactly the preview limit', async () => {
     const text = 'a'.repeat(256 * 1024)
     await writeFile(path.join(root, 'exact.txt'), text)
@@ -190,6 +246,23 @@ describe('workspace file preview', () => {
       kind: 'text',
       text,
       truncated: false,
+    })
+  })
+
+  test.runIf(process.platform !== 'win32')('preserves image bytes through the remote file stream', async () => {
+    const base64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X8j8AAAAASUVORK5CYII='
+    await writeFile(path.join(root, 'sample.png'), Buffer.from(base64, 'base64'))
+    mockRemoteExecution()
+    mocks.buildCanonicalSshInvocation.mockImplementation((_target, script) => ({
+      command: 'sh',
+      args: ['-c', script],
+      script,
+    }))
+
+    await expect(readWorkspaceFilePreview(target, 'sample.png')).resolves.toEqual({
+      kind: 'image',
+      mediaType: 'image/png',
+      base64,
     })
   })
 

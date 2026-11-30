@@ -64,9 +64,11 @@ Use this document for the workspace-pane filesystem tree and its file actions.
   replacing the preview cancels the read. A refreshed tree dismisses the preview
   when the file is no longer listed. Reload explicitly reads the current file
   again.
-- The server returns up to 256 KiB of UTF-8 text. The preview reports
-  truncation, empty files, unsupported content, and read failures. Download
-  retrieves the complete file.
+- The server returns up to 256 KiB of UTF-8 text or an inline PNG, JPEG, GIF,
+  or WebP image up to 8 MiB. The server checks for text first and identifies
+  images by their file signatures. The preview reports truncation, empty
+  files, unsupported content, oversized images, and read or display failures.
+  Download retrieves the complete file.
 - Destructive actions require an explicit confirmation boundary and
   server-authoritative target validation.
 - Actions do not optimistically remove tree entries. Success invalidates the

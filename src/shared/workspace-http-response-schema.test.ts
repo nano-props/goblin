@@ -4,11 +4,13 @@ import {
   RemoteLifecycleResponseSchema,
   StringArrayResponseSchema,
   WorkspaceDirectoryOverviewResponseSchema,
+  WorkspaceFilePreviewResponseSchema,
   WorkspaceFilesystemTreeResponseSchema,
   WorkspaceProbeStateResponseSchema,
   WorkspaceRuntimeOpenResponseSchema,
   WorkspaceRuntimeOpenIdResponseSchema,
 } from '#/shared/workspace-http-response-schema.ts'
+import { WORKSPACE_IMAGE_PREVIEW_MAX_BYTES } from '#/shared/workspace-file-preview.ts'
 import { workspaceIdForTest } from '#/test-utils/workspace-id.ts'
 
 describe('workspace HTTP response schemas', () => {
@@ -35,6 +37,20 @@ describe('workspace HTTP response schemas', () => {
         truncated: false,
       }),
     ).toThrow()
+  })
+
+  test('accepts a full-sized raster preview and rejects unsupported media or malformed payloads', () => {
+    const image = { kind: 'image', mediaType: 'image/png', base64: 'YQ==' }
+    expect(v.parse(WorkspaceFilePreviewResponseSchema, image)).toEqual(image)
+    const full = { ...image, base64: Buffer.alloc(WORKSPACE_IMAGE_PREVIEW_MAX_BYTES).toString('base64') }
+    expect(v.safeParse(WorkspaceFilePreviewResponseSchema, full).success).toBe(true)
+    const oversized = { ...image, base64: Buffer.alloc(WORKSPACE_IMAGE_PREVIEW_MAX_BYTES + 1).toString('base64') }
+    expect(oversized.base64).toHaveLength(full.base64.length)
+    expect(v.safeParse(WorkspaceFilePreviewResponseSchema, oversized).success).toBe(false)
+    expect(v.safeParse(WorkspaceFilePreviewResponseSchema, { ...image, mediaType: 'image/svg+xml' }).success).toBe(
+      false,
+    )
+    expect(v.safeParse(WorkspaceFilePreviewResponseSchema, { ...image, base64: 'bad!' }).success).toBe(false)
   })
 
   test('requires every path suggestion to be a string', () => {

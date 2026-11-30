@@ -21,7 +21,7 @@ import {
   seedRepoWithReadModelForTest,
   createBranchSnapshot,
 } from '#/web/test-utils/repo-store.ts'
-import { screen, waitFor, within } from '@testing-library/vue'
+import { fireEvent, screen, waitFor, within } from '@testing-library/vue'
 import { flushTestUpdates } from '#/test-utils/render.tsx'
 import { userEvent } from '@testing-library/user-event'
 import { VueQueryClientScope } from '#/web/test-utils/VueQueryClientScope.tsx'
@@ -410,6 +410,42 @@ describe('GitWorkspacePaneContent filesystem-terminal', () => {
       expect.any(AbortSignal),
     )
     expect(createTerminalWithAdmission).not.toHaveBeenCalled()
+  })
+
+  test('opens image previews from the tree and allows retrying a failed display', async () => {
+    const user = userEvent.setup()
+    const workspaceId = workspaceIdForTest('goblin+file:///tmp/image-preview-workspace')
+    const base64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X8j8AAAAASUVORK5CYII='
+    filetreeClientMocks.getWorkspaceFilesystemTree.mockResolvedValueOnce(filesystemTree(cleanFileNode('sample.png')))
+    filetreeClientMocks.getWorkspaceFilePreview.mockResolvedValue({ kind: 'image', mediaType: 'image/png', base64 })
+
+    renderInJsdom(
+      <VueQueryClientScope client={appQueryClient}>
+        <WorkspaceFilesystemTabPanel
+          location={workspacePaneLocationForRoot(workspaceId, 'runtime-image-preview')}
+          capabilities={{
+            files: { read: true, write: false },
+            terminal: { available: false },
+            git: { status: 'unavailable' },
+          }}
+        />
+      </VueQueryClientScope>,
+    )
+
+    await user.dblClick(await screen.findByRole('treeitem', { name: 'sample.png' }))
+    const image = await screen.findByRole('img', { name: 'sample.png' })
+    expect(image.getAttribute('src')).toBe(`data:image/png;base64,${base64}`)
+
+    await fireEvent.error(image)
+    expect((await screen.findByRole('alert')).textContent).toBe('filetree.preview-image-decode-error')
+    expect(screen.queryByRole('img', { name: 'sample.png' })).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'error.try-again' }))
+    expect(await screen.findByRole('img', { name: 'sample.png' })).toBeTruthy()
+    expect(filetreeClientMocks.getWorkspaceFilePreview).toHaveBeenCalledTimes(2)
+
+    await user.click(screen.getByRole('button', { name: 'filetree.preview-close' }))
+    expect(screen.queryByRole('img', { name: 'sample.png' })).toBeNull()
   })
 
   test('previews read-only workspace files and ignores a replaced preview response', async () => {

@@ -21,6 +21,7 @@ const PREVIEW_READ_ERROR_KEYS: ReadonlySet<string> = new Set([
   'error.file-not-found',
   'error.workspace-permission-denied',
   'error.request-timeout',
+  'filetree.preview-image-too-large',
 ])
 
 export const FiletreeFilePreview = defineComponent<FiletreeFilePreviewProps>({
@@ -115,7 +116,19 @@ export const FiletreeFilePreview = defineComponent<FiletreeFilePreviewProps>({
               <X />
             </Button>
           </header>
-          {preview.kind === 'text' && preview.text !== '' ? (
+          {preview.kind === 'image' ? (
+            <div class="min-h-0 flex-1 bg-muted/20 p-3">
+              <img
+                src={`data:${preview.mediaType};base64,${preview.base64}`}
+                alt={props.path}
+                class="block size-full object-scale-down"
+                onError={() => {
+                  if (state.value !== preview) return
+                  state.value = { kind: 'error', messageKey: 'filetree.preview-image-decode-error' }
+                }}
+              />
+            </div>
+          ) : preview.kind === 'text' && preview.text !== '' ? (
             <>
               {preview.truncated && (
                 <p

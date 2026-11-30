@@ -24,6 +24,7 @@ import type {
 } from '#/shared/settings.ts'
 import type { WorkspaceSessionEntry, RemoteWorkspaceRuntimeLifecycle } from '#/shared/remote-workspace.ts'
 import type { WorkspaceSettingsEntry } from '#/shared/workspace-settings.ts'
+import type { WorkspaceImagePreviewMediaType } from '#/shared/workspace-file-preview.ts'
 import type {
   WorkspaceCapabilities,
   WorkspaceGitReadyProbeState,
@@ -232,7 +233,9 @@ export interface WorkspaceFilesystemTreeResult {
 }
 
 export type WorkspaceFilePreview =
-  { readonly kind: 'text'; readonly text: string; readonly truncated: boolean } | { readonly kind: 'binary' }
+  | { readonly kind: 'text'; readonly text: string; readonly truncated: boolean }
+  | { readonly kind: 'image'; readonly mediaType: WorkspaceImagePreviewMediaType; readonly base64: string }
+  | { readonly kind: 'binary' }
 
 export type WorkspaceRuntimeOpenResult =
   | {
