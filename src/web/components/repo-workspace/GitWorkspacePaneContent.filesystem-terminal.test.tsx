@@ -15,16 +15,15 @@ import {
   terminalCommandContextWith,
   terminalEntry,
   terminalSession,
-  workspacePaneTabsTestBridge,
 } from '#/web/test-utils/git-workspace-pane-content.tsx'
 import {
   createRepoWorktreeSnapshotForTest,
   seedRepoWithReadModelForTest,
   createBranchSnapshot,
 } from '#/web/test-utils/repo-store.ts'
-import { screen, waitFor } from '@testing-library/vue'
+import { screen, waitFor, within } from '@testing-library/vue'
 import { flushTestUpdates } from '#/test-utils/render.tsx'
-import { QueryClient } from '@tanstack/vue-query'
+import { userEvent } from '@testing-library/user-event'
 import { VueQueryClientScope } from '#/web/test-utils/VueQueryClientScope.tsx'
 import { describe, expect, test, vi } from 'vitest'
 import { workspaceIdForTest } from '#/test-utils/workspace-id.ts'
@@ -40,15 +39,16 @@ import { formatTerminalFilesystemTargetKeyForPath } from '#/shared/terminal-file
 import { AppNavigationProvider } from '#/web/app/navigation/context.tsx'
 import type {
   TerminalFilesystemTargetSnapshot,
-  TerminalSessionContextValue,
   TerminalSessionReadContextValue,
 } from '#/web/terminal/components/types.ts'
-import { observeWorkspacePaneRouteForTest } from '#/web/test-utils/workspace-pane-navigation.ts'
-import { readWorkspacePaneTabsForTarget } from '#/web/workspace-pane/workspace-pane-tabs-query.ts'
-import { workspacePaneTabOpener } from '#/web/workspace-pane/workspace-pane-tab-opener.ts'
 import { appQueryClient } from '#/web/app/query-client.ts'
+import { workspaceFilesystemTreeChildrenQueryKey } from '#/web/workspaces/filesystem/query.ts'
 import { renderInJsdom } from '#/test-utils/render.tsx'
-import type { WorkspaceFilesystemNode, WorkspaceFilesystemTreeResult } from '#/shared/api-types.ts'
+import type {
+  WorkspaceFilePreview,
+  WorkspaceFilesystemNode,
+  WorkspaceFilesystemTreeResult,
+} from '#/shared/api-types.ts'
 import { setWorkspacePaneTabsForTargetQueryData } from '#/web/test-utils/workspace-pane-tabs.ts'
 import { markRepoGitUnavailable } from '#/web/app/navigation/actions.test-utils.ts'
 
@@ -363,22 +363,10 @@ describe('GitWorkspacePaneContent filesystem-terminal', () => {
     )
   })
 
-  test('opens a file by creating a terminal with a startup shell command instead of writing to an opening PTY', async () => {
+  test('previews a worktree file in the files tab without creating a terminal', async () => {
     const worktreePath = '/tmp/filetree-open-worktree'
     const branchName = 'feature/filetree-open'
-    filetreeClientMocks.getWorkspaceFilesystemTree.mockResolvedValueOnce({
-      nodes: [
-        {
-          id: 'README.md',
-          path: 'README.md',
-          name: 'README.md',
-          parentId: null,
-          kind: 'file',
-          status: 'clean',
-        },
-      ],
-      truncated: false,
-    })
+    filetreeClientMocks.getWorkspaceFilesystemTree.mockResolvedValueOnce(filesystemTree(cleanFileNode('README.md')))
     const repo = seedRepoWithReadModelForTest({
       id: REPO_ID,
       branchSnapshots: [createBranchSnapshot(branchName)],
@@ -388,268 +376,120 @@ describe('GitWorkspacePaneContent filesystem-terminal', () => {
       workspacePaneTabsByBranch: { [branchName]: [staticEntry('files'), staticEntry('status')] },
     })
     terminalProjectionHydrationStore.getState().markProjectionReady(REPO_ID, repo.workspaceRuntimeId)
-    const detail = getTestGitWorkspacePanePresentation(gitWorkspacePaneProjection(repo))
-    let resolvedStartupShellCommand: string | null = null
-    const createTerminalWithAdmission: TerminalSessionContextValue['createTerminalWithAdmission'] = vi.fn(
-      async (_base, options) => {
-        resolvedStartupShellCommand = (await options?.resolveStartupShellCommand?.()) ?? null
-        workspacePaneTabsTestBridge.addRuntimeTab({
-          workspaceId: REPO_ID,
-          workspaceRuntimeId: repo.workspaceRuntimeId,
-          branchName,
-          worktreePath,
-          terminalSessionId: 'term-111111111111111111111',
-          insertAfterIdentity: 'workspace-pane:files',
-        })
-        return {
-          terminalSessionId: 'term-111111111111111111111',
-          presentation: { kind: 'git-worktree' as const },
-          requestRole: 'leader' as const,
-          resourceDisposition: 'created' as const,
-          runtimeProjectionApplied: true,
-        }
-      },
-    )
-    const showRepoBranchWorkspacePaneTab = vi.fn(() => true)
-    const navigation = navigationWith({ showRepoBranchWorkspacePaneTab })
-    let resolveViewer!: (value: { viewer: 'bat'; shell: 'posix'; executionRoot: string }) => void
-    filetreeClientMocks.getWorkspaceFileViewer.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          resolveViewer = resolve
-        }),
-    )
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-
-    renderInJsdom(
-      <VueQueryClientScope client={queryClient}>
-        <TerminalSessionCommandScope value={terminalCommandContextWith({ createTerminalWithAdmission })}>
-          <TerminalSessionReadScope value={emptyTerminalReadContext}>
-            <BranchActionSurfaceProvider value={defaultBranchActionSurface()}>
-              <GitWorkspacePaneContentHarness
-                repo={gitWorkspacePaneProjection(repo)}
-                detail={detail}
-                workspacePaneId="workspace"
-                navigation={navigation}
-              />
-            </BranchActionSurfaceProvider>
-          </TerminalSessionReadScope>
-        </TerminalSessionCommandScope>
-      </VueQueryClientScope>,
-    )
-
-    const row = await screen.findByRole('treeitem', { name: 'README.md' })
-    observeWorkspacePaneRouteForTest({
-      workspaceId: REPO_ID,
-      workspaceRuntimeId: repo.workspaceRuntimeId,
-      branchName,
-      worktreePath,
-      route: { kind: 'static', tab: 'files' },
-    })
-    await flushTestUpdates(async () => {
-      row.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
-      await Promise.resolve()
-    })
-    const actionButton = row.querySelector<HTMLButtonElement>('[data-action-popover-trigger]')
-    expect(actionButton?.getAttribute('aria-busy')).toBe('true')
-    expect(actionButton?.querySelector('svg.animate-spin')).toBeTruthy()
-    expect(createTerminalWithAdmission).toHaveBeenCalledTimes(1)
-    await flushTestUpdates(async () => {
-      row.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
-      await Promise.resolve()
-    })
-    expect(filetreeClientMocks.getWorkspaceFileViewer).toHaveBeenCalledTimes(1)
-    workspacesStore.getState().setWorkspacePaneTab(REPO_ID, 'feature/changes', 'status')
-    await flushTestUpdates(async () => {
-      resolveViewer({ viewer: 'bat', shell: 'posix', executionRoot: worktreePath })
-      await Promise.resolve()
-    })
-    expect(showRepoBranchWorkspacePaneTab).not.toHaveBeenCalled()
-    expect(createTerminalWithAdmission).toHaveBeenCalledWith(
-      {
-        target: {
-          kind: 'git-worktree' as const,
-          workspaceId: REPO_ID,
-          workspaceRuntimeId: repo.workspaceRuntimeId,
-          root: 'goblin+file:///tmp/filetree-open-worktree',
-        },
-        presentation: { kind: 'git-worktree' as const },
-      },
-      {
-        resolveStartupShellCommand: expect.any(Function),
-      },
-      {
-        insertAfterIdentity: 'workspace-pane:files',
-      },
-    )
-    expect(
-      readWorkspacePaneTabsForTarget({
-        kind: 'git-worktree' as const,
-        workspaceId: REPO_ID,
-        workspaceRuntimeId: repo.workspaceRuntimeId,
-        worktreePath,
-      }),
-    ).toEqual([staticEntry('files'), terminalEntry('term-111111111111111111111'), staticEntry('status')])
-    expect(resolvedStartupShellCommand).toBe(
-      "bat --paging=never --style=plain '/tmp/filetree-open-worktree/README.md'\r",
-    )
-
-    // Chrome-tab-style opener tracking: the terminal this opened should be
-    // attributed to "files" (the only tab open, and active, when the file
-    // was double-clicked), scoped to this workspace pane target.
-    expect(
-      workspacePaneTabOpener(
-        {
-          kind: 'git-worktree',
-          workspaceId: REPO_ID,
-          worktreePath: '/tmp/filetree-open-worktree',
-        },
-        repo.workspaceRuntimeId,
-        'terminal:term-111111111111111111111',
-      ),
-    ).toBe('workspace-pane:files')
-  })
-
-  test('opens a workspace-root file through the shared filesystem terminal flow', async () => {
-    const workspaceId = workspaceIdForTest('goblin+file:///Users/example/Workspace/sample-project')
-    const repo = seedRepoWithReadModelForTest({ id: workspaceId, branches: [], currentBranchName: null })
-    markRepoGitUnavailable(workspaceId)
-    setWorkspacePaneTabsForTargetQueryData({
-      kind: 'workspace-root',
-      workspaceId,
-      workspaceRuntimeId: repo.workspaceRuntimeId,
-      tabs: [staticEntry('files')],
-    })
-    filetreeClientMocks.getWorkspaceFilesystemTree.mockResolvedValueOnce({
-      nodes: [
-        {
-          id: 'sample-document.md',
-          path: 'sample-document.md',
-          name: 'sample-document.md',
-          parentId: null,
-          kind: 'file',
-          status: 'clean',
-        },
-      ],
-      truncated: false,
-    })
-    filetreeClientMocks.getWorkspaceFileViewer.mockResolvedValueOnce({
-      viewer: 'bat',
-      shell: 'posix',
-      executionRoot: '/Users/example/Workspace/sample-project',
-    })
-    let startupShellCommand: string | null = null
-    const commitFilesystemWorkspacePaneRoute = vi.fn(async () => true)
-    const createTerminalWithAdmission: TerminalSessionContextValue['createTerminalWithAdmission'] = vi.fn(
-      async (base, options) => {
-        startupShellCommand = (await options?.resolveStartupShellCommand?.()) ?? null
-        workspacePaneTabsTestBridge.addRuntimeTab({
-          kind: 'workspace-root',
-          workspaceId: workspaceId,
-          workspaceRuntimeId: repo.workspaceRuntimeId,
-
-          terminalSessionId: 'term-111111111111111111111',
-          insertAfterIdentity: 'workspace-pane:files',
-        })
-        return {
-          terminalSessionId: 'term-111111111111111111111',
-          presentation: { kind: 'workspace-root' as const },
-          requestRole: 'leader' as const,
-          resourceDisposition: 'created' as const,
-          runtimeProjectionApplied: true,
-        }
-      },
-    )
-
-    renderInJsdom(
-      <VueQueryClientScope client={appQueryClient}>
-        <AppNavigationProvider value={navigationWith({ commitFilesystemWorkspacePaneRoute })}>
-          <TerminalSessionCommandScope value={terminalCommandContextWith({ createTerminalWithAdmission })}>
-            <WorkspaceFilesystemTabPanel
-              location={workspacePaneLocationForRoot(workspaceId, repo.workspaceRuntimeId)}
-              capabilities={{
-                files: { read: true, write: true },
-                terminal: { available: true },
-                git: { status: 'unavailable' },
-              }}
-            />
-          </TerminalSessionCommandScope>
-        </AppNavigationProvider>
-      </VueQueryClientScope>,
-    )
-
-    const row = await screen.findByRole('treeitem', { name: 'sample-document.md' })
-    await flushTestUpdates(async () => {
-      row.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
-      await Promise.resolve()
-    })
-
-    await waitFor(() => expect(createTerminalWithAdmission).toHaveBeenCalledOnce())
-    expect(createTerminalWithAdmission).toHaveBeenCalledWith(
-      {
-        target: {
-          kind: 'workspace-root',
-          workspaceId,
-          workspaceRuntimeId: repo.workspaceRuntimeId,
-        },
-        presentation: { kind: 'workspace-root' },
-      },
-      { resolveStartupShellCommand: expect.any(Function) },
-      { insertAfterIdentity: 'workspace-pane:files' },
-    )
-    expect(commitFilesystemWorkspacePaneRoute).toHaveBeenCalledWith(
-      workspacePaneLocationForRoot(workspaceId, repo.workspaceRuntimeId),
-      { kind: 'terminal', terminalSessionId: 'term-111111111111111111111' },
-      expect.objectContaining({ navigationGeneration: expect.any(Number) }),
-    )
-    expect(startupShellCommand).toBe(
-      "bat --paging=never --style=plain '/Users/example/Workspace/sample-project/sample-document.md'\r",
-    )
-  })
-
-  test('only exposes download without terminal-open or trash capabilities', async () => {
-    const workspaceId = workspaceIdForTest('goblin+file:///tmp/read-only-filetree-workspace')
-    const repo = seedRepoWithReadModelForTest({ id: workspaceId, branches: [], currentBranchName: null })
-    filetreeClientMocks.getWorkspaceFilesystemTree.mockResolvedValueOnce({
-      nodes: [
-        {
-          id: 'README.md',
-          path: 'README.md',
-          name: 'README.md',
-          parentId: null,
-          kind: 'file',
-          status: 'clean',
-        },
-      ],
-      truncated: false,
-    })
+    const projection = gitWorkspacePaneProjection(repo)
     const createTerminalWithAdmission = vi.fn()
 
     renderInJsdom(
-      <VueQueryClientScope client={appQueryClient}>
-        <AppNavigationProvider value={navigationWith({})}>
-          <TerminalSessionCommandScope value={terminalCommandContextWith({ createTerminalWithAdmission })}>
-            <WorkspaceFilesystemTabPanel
-              location={workspacePaneLocationForRoot(workspaceId, repo.workspaceRuntimeId)}
-              capabilities={{
-                files: { read: true, write: false },
-                terminal: { available: false },
-                git: { status: 'unavailable' },
-              }}
+      <TerminalSessionCommandScope value={terminalCommandContextWith({ createTerminalWithAdmission })}>
+        <TerminalSessionReadScope value={emptyTerminalReadContext}>
+          <BranchActionSurfaceProvider value={defaultBranchActionSurface()}>
+            <GitWorkspacePaneContentHarness
+              repo={projection}
+              detail={getTestGitWorkspacePanePresentation(projection)}
+              workspacePaneId="workspace"
             />
-          </TerminalSessionCommandScope>
-        </AppNavigationProvider>
-      </VueQueryClientScope>,
+          </BranchActionSurfaceProvider>
+        </TerminalSessionReadScope>
+      </TerminalSessionCommandScope>,
     )
 
     const row = await screen.findByRole('treeitem', { name: 'README.md' })
-    const actionButton = row.querySelector<HTMLButtonElement>('[data-action-popover-trigger]')
-    expect(actionButton).toBeTruthy()
-    await flushTestUpdates(async () => actionButton?.click())
-    expect(document.body.textContent).toContain('filetree.download')
-    expect(document.body.textContent).not.toContain('app-chrome.open')
-    expect(document.body.textContent).not.toContain('menu.edit.delete')
-    row.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+    await userEvent.setup().dblClick(row)
+    const preview = await screen.findByRole('region', { name: 'filetree.preview' })
+    expect(await within(preview).findByText('example')).toBeTruthy()
+    const panel = screen.getByRole('tabpanel')
+    expect(panel.contains(row) && panel.contains(preview)).toBe(true)
+    expect(filetreeClientMocks.getWorkspaceFilePreview).toHaveBeenCalledWith(
+      {
+        kind: 'git-worktree',
+        workspaceId: REPO_ID,
+        workspaceRuntimeId: repo.workspaceRuntimeId,
+        root: 'goblin+file:///tmp/filetree-open-worktree',
+      },
+      'README.md',
+      expect.any(AbortSignal),
+    )
     expect(createTerminalWithAdmission).not.toHaveBeenCalled()
+  })
+
+  test('previews read-only workspace files and ignores a replaced preview response', async () => {
+    const user = userEvent.setup()
+    const workspaceId = workspaceIdForTest('goblin+file:///tmp/read-only-filetree-workspace')
+    const workspaceRuntimeId = 'runtime-read-only-filetree'
+    const oldPreview = Promise.withResolvers<WorkspaceFilePreview>()
+    filetreeClientMocks.getWorkspaceFilesystemTree.mockResolvedValueOnce(
+      filesystemTree(cleanFileNode('old.txt'), cleanFileNode('current.txt')),
+    )
+    filetreeClientMocks.getWorkspaceFilePreview
+      .mockReturnValueOnce(oldPreview.promise)
+      .mockRejectedValueOnce(new Error('error.file-not-found'))
+      .mockResolvedValueOnce({ kind: 'text', text: '<b>current content</b>', truncated: true })
+
+    renderInJsdom(
+      <VueQueryClientScope client={appQueryClient}>
+        <WorkspaceFilesystemTabPanel
+          location={workspacePaneLocationForRoot(workspaceId, workspaceRuntimeId)}
+          capabilities={{
+            files: { read: true, write: false },
+            terminal: { available: false },
+            git: { status: 'unavailable' },
+          }}
+        />
+      </VueQueryClientScope>,
+    )
+
+    const oldRow = await screen.findByRole('treeitem', { name: 'old.txt' })
+    oldRow.focus()
+    await user.keyboard('{Enter}')
+    expect(await screen.findByText('filetree.preview-loading')).toBeTruthy()
+    const oldSignal = filetreeClientMocks.getWorkspaceFilePreview.mock.calls[0]?.[2]
+
+    const currentRow = screen.getByRole('treeitem', { name: 'current.txt' })
+    await user.click(within(currentRow).getByRole('button', { name: 'action.menu' }))
+    expect(screen.getAllByRole('button', { name: 'filetree.download' })).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: 'menu.edit.delete' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'filetree.preview' }))
+    expect(oldSignal?.aborted).toBe(true)
+    expect((await screen.findByRole('alert')).textContent).toBe('error.file-not-found')
+
+    await flushTestUpdates(() => oldPreview.resolve({ kind: 'text', text: 'old content', truncated: false }))
+    expect(screen.queryByText('old content')).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'error.try-again' }))
+    const preview = screen.getByRole('region', { name: 'filetree.preview' })
+    expect((await within(preview).findByText('<b>current content</b>')).tagName).toBe('PRE')
+    expect(document.activeElement).toBe(within(preview).getByRole('heading', { name: 'current.txt' }))
+    expect(within(preview).getByText('filetree.preview-truncated')).toBeTruthy()
+    expect(filetreeClientMocks.getWorkspaceFilePreview).toHaveBeenLastCalledWith(
+      { kind: 'workspace-root', workspaceId, workspaceRuntimeId },
+      'current.txt',
+      expect.any(AbortSignal),
+    )
+
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('region', { name: 'filetree.preview' })).toBeNull()
+    expect(document.activeElement).toBe(currentRow)
+
+    const pending = Promise.withResolvers<WorkspaceFilePreview>()
+    filetreeClientMocks.getWorkspaceFilePreview.mockReturnValueOnce(pending.promise)
+    await user.keyboard('{Enter}')
+    expect(await screen.findByText('filetree.preview-loading')).toBeTruthy()
+    const pendingSignal = filetreeClientMocks.getWorkspaceFilePreview.mock.lastCall?.[2]
+
+    filetreeClientMocks.getWorkspaceFilesystemTree.mockResolvedValueOnce(filesystemTree(cleanFileNode('old.txt')))
+    await flushTestUpdates(() =>
+      appQueryClient.invalidateQueries({
+        queryKey: workspaceFilesystemTreeChildrenQueryKey(
+          { kind: 'workspace-root', workspaceId, workspaceRuntimeId },
+          '',
+        ),
+      }),
+    )
+
+    expect(screen.queryByRole('treeitem', { name: 'current.txt' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'filetree.preview' })).toBeNull()
+    expect(pendingSignal?.aborted).toBe(true)
+    await flushTestUpdates(() => pending.resolve({ kind: 'text', text: 'removed file content', truncated: false }))
+    expect(screen.queryByText('removed file content')).toBeNull()
   })
 })

@@ -1,18 +1,15 @@
-import { computed, defineComponent, shallowRef } from 'vue'
-import type { FunctionalComponent, ShallowRef } from 'vue'
+import { computed, defineComponent, nextTick, ref, watch } from 'vue'
+import type { FunctionalComponent } from 'vue'
 import { toast } from 'vue-sonner'
 import type { WorkspaceFilesystemNode } from '#/shared/api-types.ts'
-import { workspacePaneStaticTabId } from '#/shared/workspace-pane.ts'
 import {
   workspacePaneFilesystemExecutionPath,
   workspacePaneFilesystemExecutionTargetKey,
   type WorkspaceCapabilities,
   type WorkspacePaneFilesystemExecutionTarget,
 } from '#/shared/workspace-runtime.ts'
-import { useAppNavigation } from '#/web/app/navigation/context.tsx'
-import { useTerminalSessionContext } from '#/web/terminal/components/terminal-session-context.ts'
+import { FiletreeFilePreview } from '#/web/components/workspace-pane/FiletreeFilePreview.tsx'
 import { FiletreeView } from '#/web/components/workspace-pane/FiletreeView.tsx'
-import { absoluteFilePathForTerminal, fileReadCommand } from '#/web/components/workspace-pane/file-read-command.ts'
 import { downloadWorkspaceFile } from '#/web/workspaces/filesystem/download.ts'
 import { useWorkspaceFilesystemTree } from '#/web/hooks/useWorkspaceFilesystemTree.ts'
 import { useStoreSelector } from '#/web/stores/store-selector.ts'
@@ -23,9 +20,6 @@ import {
   filetreeInteractionScopeKey,
   filetreeInteractionStore,
 } from '#/web/stores/workspaces/filetree-interaction-state.ts'
-import { getWorkspaceFileViewer } from '#/web/workspaces/filesystem/client.ts'
-import { showCreatedWorkspacePaneFilesystemTerminal } from '#/web/workspace-pane/workspace-pane-filesystem-terminal.ts'
-import { dispatchCreateTerminalWorkspacePaneRuntimeTabAction } from '#/web/workspace-pane/workspace-pane-runtime-tab-create-action.ts'
 import {
   workspacePaneLocationExecutionTarget,
   type FilesystemWorkspacePaneLocation,
@@ -60,8 +54,6 @@ const ExecutionTargetFilesystemTabPanel = defineComponent<ExecutionTargetFilesys
 
   setup(props) {
     const t = useT()
-    const navigation = useAppNavigation()
-    const { createTerminalWithAdmission, focusTerminal } = useTerminalSessionContext()
     const { openTrashFileConfirm } = filetreeActionDialogsStore.getState()
     const rootPath = workspacePaneFilesystemExecutionPath(props.executionTarget)
     const interactionScopeKey = filetreeInteractionScopeKey(props.location.workspaceId, rootPath)
@@ -77,15 +69,37 @@ const ExecutionTargetFilesystemTabPanel = defineComponent<ExecutionTargetFilesys
     })
     const { setSelectedKeys, setExpandedKey, setTopVisibleRowIndex, pruneKeys } = filetreeInteractionStore.getState()
     const initialTopVisibleRowIndex = interactionSnapshot.value.topVisibleRowIndex
-    const pendingOpeningFileKeys = usePendingKeySet()
-    const openingFileKeyPrefix = `${interactionScopeKey}\0`
-    const openingFileKeys = computed(() => {
-      const keys = new Set<string>()
-      for (const key of pendingOpeningFileKeys.pendingKeys.value) {
-        if (key.startsWith(openingFileKeyPrefix)) keys.add(key.slice(openingFileKeyPrefix.length))
-      }
-      return keys
-    })
+    const previewPath = ref<string>()
+    const filetreePanel = ref<HTMLDivElement | null>(null)
+
+    function closePreview(): void {
+      const panel = filetreePanel.value
+      const focusedElement = document.activeElement
+      const restoreFocus = panel?.parentElement?.contains(focusedElement) && !panel.contains(focusedElement)
+      previewPath.value = undefined
+      if (!restoreFocus) return
+      void nextTick(() => {
+        if (!panel?.isConnected || previewPath.value) return
+        if (document.activeElement !== focusedElement && document.activeElement !== document.body) return
+        const row =
+          panel.querySelector<HTMLElement>('[data-filetree-row][tabindex="0"]') ??
+          panel.querySelector<HTMLElement>('[data-filetree-row]')
+        const focusTarget = row ?? panel
+        focusTarget.focus({ preventScroll: true })
+      })
+    }
+
+    watch(
+      () => result.tree,
+      (tree) => {
+        const path = previewPath.value
+        if (tree && path && !tree.nodes.some((node) => node.kind === 'file' && node.path === path)) closePreview()
+      },
+    )
+
+    function downloadFile(path: string): void {
+      downloadWorkspaceFile(props.executionTarget, path)
+    }
 
     function changeSelectedKeys(keys: Set<string>): void {
       setSelectedKeys(interactionScopeKey, Array.from(keys))
@@ -108,102 +122,58 @@ const ExecutionTargetFilesystemTabPanel = defineComponent<ExecutionTargetFilesys
       setTopVisibleRowIndex(interactionScopeKey, topVisibleRowIndex)
     }
 
-    async function openFileInTerminal(node: WorkspaceFilesystemNode): Promise<void> {
-      if (node.kind !== 'file') return
-      const openingFileKey = `${openingFileKeyPrefix}${node.id}`
-      if (!pendingOpeningFileKeys.beginPending(openingFileKey)) return
-      try {
-        const executionTarget = props.executionTarget
-        const openerIdentity = workspacePaneStaticTabId('files')
-        await dispatchCreateTerminalWorkspacePaneRuntimeTabAction({
-          location: props.location,
-          createTerminal: createTerminalWithAdmission,
-          openerIdentity,
-          showCreatedTerminalTab: (terminalSessionId, canonicalBranch, routeRequest) =>
-            showCreatedWorkspacePaneFilesystemTerminal(
-              props.location,
-              terminalSessionId,
-              canonicalBranch,
-              navigation,
-              routeRequest,
-            ),
-          focusTerminal,
-          insertAfterIdentity: openerIdentity,
-          options: {
-            resolveStartupShellCommand: async () => {
-              const viewerResult = await getWorkspaceFileViewer(executionTarget, {})
-              return fileReadCommand(viewerResult, absoluteFilePathForTerminal(viewerResult.executionRoot, node.path))
-            },
-          },
-          t,
-          logMessage: 'filetree open file terminal create failed',
-        })
-      } finally {
-        pendingOpeningFileKeys.endPending(openingFileKey)
-      }
-    }
-
     function requestTrashFile(node: WorkspaceFilesystemNode): void {
       if (node.kind !== 'file') return
       openTrashFileConfirm({ target: props.executionTarget, path: node.path, name: node.name })
     }
 
-    return () => (
-      <FiletreeView
-        tree={result.tree}
-        isInitialLoading={result.isInitialLoading}
-        isReading={result.isReading}
-        loadingKeys={result.loadingKeys}
-        openingFileKeys={openingFileKeys.value}
-        error={result.error}
-        selectedKeys={selectedKeys.value}
-        expandedKeys={expandedKeys.value}
-        onSelectedKeysChange={changeSelectedKeys}
-        onDirectoryRowToggle={toggleDirectory}
-        onPruneKeys={pruneInteractionKeys}
-        onRetry={result.refresh}
-        initialTopVisibleRowIndex={initialTopVisibleRowIndex}
-        scrollRestoreKey={interactionScopeKey}
-        scrollRestoreReady={result.expandedDirectoryReadsSettled}
-        onTopVisibleRowIndexChange={updateTopVisibleRowIndex}
-        onOpenFile={
-          props.capabilities.terminal.available
-            ? (node) => {
-                void openFileInTerminal(node).catch((error) => {
-                  const errorMessageKey = error instanceof Error ? error.message : 'error.terminal-create-failed'
-                  toast.error(t(errorMessageKey))
-                })
-              }
-            : undefined
-        }
-        onDownloadFile={(node) => {
-          if (node.kind === 'file') downloadWorkspaceFile(props.executionTarget, node.path)
-        }}
-        onRequestTrashFile={props.capabilities.files.write ? requestTrashFile : undefined}
-      />
-    )
+    return () => {
+      const path = previewPath.value
+      return (
+        <div class="@container flex min-h-0 min-w-0 flex-1">
+          <div
+            class={
+              path
+                ? 'grid min-h-0 min-w-0 flex-1 grid-rows-[minmax(0,1fr)_minmax(0,2fr)] @xl:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)] @xl:grid-rows-[minmax(0,1fr)]'
+                : 'flex min-h-0 min-w-0 flex-1'
+            }
+          >
+            <div ref={filetreePanel} tabindex={-1} class="flex min-h-0 min-w-0 flex-1">
+              <FiletreeView
+                tree={result.tree}
+                isInitialLoading={result.isInitialLoading}
+                isReading={result.isReading}
+                loadingKeys={result.loadingKeys}
+                error={result.error}
+                selectedKeys={selectedKeys.value}
+                expandedKeys={expandedKeys.value}
+                onSelectedKeysChange={changeSelectedKeys}
+                onDirectoryRowToggle={toggleDirectory}
+                onPruneKeys={pruneInteractionKeys}
+                onRetry={result.refresh}
+                initialTopVisibleRowIndex={initialTopVisibleRowIndex}
+                scrollRestoreKey={interactionScopeKey}
+                scrollRestoreReady={result.expandedDirectoryReadsSettled}
+                onTopVisibleRowIndexChange={updateTopVisibleRowIndex}
+                onOpenFile={(file) => {
+                  previewPath.value = file.path
+                }}
+                onDownloadFile={(file) => downloadFile(file.path)}
+                onRequestTrashFile={props.capabilities.files.write ? requestTrashFile : undefined}
+              />
+            </div>
+            {path && (
+              <FiletreeFilePreview
+                key={path}
+                target={props.executionTarget}
+                path={path}
+                onClose={closePreview}
+                onDownload={() => downloadFile(path)}
+              />
+            )}
+          </div>
+        </div>
+      )
+    }
   },
 })
-
-function usePendingKeySet(): {
-  pendingKeys: Readonly<ShallowRef<ReadonlySet<string>>>
-  beginPending: (key: string) => boolean
-  endPending: (key: string) => void
-} {
-  const pendingKeys = shallowRef<ReadonlySet<string>>(new Set())
-
-  function beginPending(key: string): boolean {
-    if (pendingKeys.value.has(key)) return false
-    pendingKeys.value = new Set(pendingKeys.value).add(key)
-    return true
-  }
-
-  function endPending(key: string): void {
-    if (!pendingKeys.value.has(key)) return
-    const next = new Set(pendingKeys.value)
-    next.delete(key)
-    pendingKeys.value = next
-  }
-
-  return { pendingKeys, beginPending, endPending }
-}

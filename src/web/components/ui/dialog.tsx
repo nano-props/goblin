@@ -8,7 +8,7 @@ import {
 import { defineComponent } from 'vue'
 import type { FunctionalComponent, HTMLAttributes } from 'vue'
 import { cn } from '#/web/lib/cn.ts'
-import { focusRingInset } from '#/web/components/ui/focus.ts'
+import { focusRingVisibleInset } from '#/web/components/ui/focus.ts'
 import { Button } from '#/web/components/ui/button.tsx'
 import { useIsCompactUi } from '#/web/hooks/useResponsiveUiMode.tsx'
 import { useT } from '#/web/stores/i18n-vue.ts'
@@ -64,7 +64,7 @@ export const DialogContent = defineComponent<DialogContentProps>({
                 data-slot="dialog-close"
                 class={cn(
                   "absolute top-3 right-3 rounded-sm opacity-70 transition-opacity hover:opacity-100 focus:outline-hidden disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
-                  focusRingInset,
+                  focusRingVisibleInset,
                 )}
               >
                 <XIcon />

@@ -6,7 +6,6 @@ import { FinderIcon } from '#/web/components/ExternalAppIcon/FinderIcon.tsx'
 import { GhosttyIcon } from '#/web/components/ExternalAppIcon/GhosttyIcon.tsx'
 import { VSCodeIcon } from '#/web/components/ExternalAppIcon/VSCodeIcon.tsx'
 
-export type WorkspaceExternalTerminalApp = Extract<TerminalApp, 'ghostty' | 'terminal'>
 export type WorkspaceExternalEditorApp = EditorApp
 
 interface WorkspaceExternalAppBase<TKind extends 'terminal' | 'editor' | 'finder'> {
@@ -18,7 +17,7 @@ interface WorkspaceExternalAppBase<TKind extends 'terminal' | 'editor' | 'finder
 }
 
 export interface WorkspaceExternalTerminalAppItem extends WorkspaceExternalAppBase<'terminal'> {
-  app: WorkspaceExternalTerminalApp
+  app: TerminalApp
 }
 
 export interface WorkspaceExternalEditorAppItem extends WorkspaceExternalAppBase<'editor'> {

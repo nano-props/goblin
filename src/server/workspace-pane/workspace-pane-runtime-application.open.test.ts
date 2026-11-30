@@ -1,4 +1,6 @@
 import { describe, expect, test, vi } from 'vitest'
+import * as v from 'valibot'
+import { WorkspacePaneRuntimeOpenInputSchema } from '#/shared/workspace-pane-runtime-validators.ts'
 import { RemoteWorkspaceRuntimeFailureError } from '#/server/workspaces/runtime/remote-failure.ts'
 import type * as RemoteWorkspaceFailureSettlement from '#/server/workspaces/runtime/remote-failure-settlement.ts'
 import type * as WorkspaceRuntimesModule from '#/server/workspaces/runtime/authority.ts'
@@ -206,19 +208,22 @@ describe('open admission', () => {
       broadcastWorkspaceTabsChanged,
     })
 
-    const result = await application.open('client-test', 'user-test', {
+    const startupShellCommand = 'echo startup-ready'
+    const openInput = v.parse(WorkspacePaneRuntimeOpenInputSchema, {
       runtimeType: 'terminal',
-      request,
+      request: { kind: 'additional', target: request.target, startupShellCommand },
       insertAfterIdentity: 'workspace-pane:status',
     })
+
+    const result = await application.open('client-test', 'user-test', openInput)
 
     expect(capture).toHaveBeenCalledOnce()
     expect(create).toHaveBeenCalledWith(
       'client-test',
       'user-test',
       {
-        kind: request.kind,
-        startupShellCommand: undefined,
+        kind: 'additional',
+        startupShellCommand,
         target: request.target,
       },
       { physicalWorktreeCapability, permit: expect.any(Object) },

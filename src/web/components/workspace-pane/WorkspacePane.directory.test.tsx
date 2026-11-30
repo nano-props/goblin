@@ -223,7 +223,7 @@ describe('WorkspacePane directory workspaces', () => {
     appQueryClient.setQueryData(externalAppsQueryKey(), {
       terminal: {
         available: true,
-        appAvailability: { ghostty: true, terminal: true, windowsTerminal: false },
+        appAvailability: { ghostty: true, terminal: true },
         detectedAt: 1,
       },
       editor: { available: true, appAvailability: { vscode: true }, detectedAt: 1 },

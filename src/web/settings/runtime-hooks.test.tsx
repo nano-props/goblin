@@ -66,7 +66,7 @@ describe('runtime settings hooks', () => {
     appQueryClient.setQueryData(externalAppsQueryKey(), {
       terminal: {
         available: true,
-        appAvailability: { ghostty: true, terminal: false, windowsTerminal: false },
+        appAvailability: { ghostty: true, terminal: false },
         detectedAt: 1,
       },
       editor: {

@@ -1,4 +1,4 @@
-import { ChevronRight, Download, File, FileTerminal, Folder, Loader2, Trash2 } from '@lucide/vue'
+import { ChevronRight, Download, File, Eye, Folder, Loader2, Trash2 } from '@lucide/vue'
 import { defineComponent, ref } from 'vue'
 import type { FunctionalComponent } from 'vue'
 import type { WorkspaceFilesystemNode } from '#/shared/api-types.ts'
@@ -9,7 +9,7 @@ import { cn } from '#/web/lib/cn.ts'
 import { useT } from '#/web/stores/i18n-vue.ts'
 
 const FILETREE_ROW_I18N_KEYS = {
-  open: 'app-chrome.open',
+  open: 'filetree.preview',
   download: 'filetree.download',
   delete: 'menu.edit.delete',
   actionMenu: 'action.menu',
@@ -23,12 +23,10 @@ interface FiletreeTreeRowProps {
   readonly isSelected: boolean
   readonly isTabbable: boolean
   readonly isLoading: boolean
-  readonly isOpeningFile: boolean
   readonly virtualStart: number
   readonly onKeydown: (node: WorkspaceFilesystemNode, event: KeyboardEvent) => void
   readonly onRowClick: (node: WorkspaceFilesystemNode, isExpanded: boolean) => void
   readonly onToggleDirectory: (key: string, expanded: boolean) => void
-  readonly onSelect: (node: WorkspaceFilesystemNode) => void
   readonly onOpenFile?: (node: WorkspaceFilesystemNode) => void
   readonly onDownloadFile?: (node: WorkspaceFilesystemNode) => void
   readonly onRequestTrashFile?: (node: WorkspaceFilesystemNode) => void
@@ -59,7 +57,9 @@ export const FiletreeTreeRow: FunctionalComponent<FiletreeTreeRowProps> = (props
       style={{ transform: `translateY(${props.virtualStart}px)` }}
       onClick={(event: MouseEvent) => handleTreeItemClick(event, node, props.isExpanded, props.onRowClick)}
       onDblclick={onOpenFile ? (event: MouseEvent) => handleItemDoubleClick(event, node, onOpenFile) : undefined}
-      onKeydown={(event: KeyboardEvent) => props.onKeydown(node, event)}
+      onKeydown={(event: KeyboardEvent) => {
+        if (event.target === event.currentTarget) props.onKeydown(node, event)
+      }}
     >
       <div
         class="flex w-full min-w-0 items-center gap-1 py-0.5 pl-1.5 pr-3"
@@ -96,15 +96,7 @@ export const FiletreeTreeRow: FunctionalComponent<FiletreeTreeRowProps> = (props
         {!isDirectory && (onOpenFile || props.onDownloadFile || props.onRequestTrashFile) ? (
           <FiletreeActionMenu
             node={node}
-            busy={props.isOpeningFile}
-            onOpenFile={
-              onOpenFile
-                ? (target) => {
-                    props.onSelect(target)
-                    onOpenFile(target)
-                  }
-                : undefined
-            }
+            onOpenFile={onOpenFile}
             onDownloadFile={props.onDownloadFile}
             onRequestTrashFile={props.onRequestTrashFile}
           />
@@ -122,12 +114,10 @@ FiletreeTreeRow.props = [
   'isSelected',
   'isTabbable',
   'isLoading',
-  'isOpeningFile',
   'virtualStart',
   'onKeydown',
   'onRowClick',
   'onToggleDirectory',
-  'onSelect',
   'onOpenFile',
   'onDownloadFile',
   'onRequestTrashFile',
@@ -159,7 +149,6 @@ function handleItemDoubleClick(
 
 interface FiletreeActionMenuProps {
   readonly node: WorkspaceFilesystemNode
-  readonly busy: boolean
   readonly onOpenFile?: (node: WorkspaceFilesystemNode) => void
   readonly onDownloadFile?: (node: WorkspaceFilesystemNode) => void
   readonly onRequestTrashFile?: (node: WorkspaceFilesystemNode) => void
@@ -167,14 +156,14 @@ interface FiletreeActionMenuProps {
 
 const FiletreeActionMenu = defineComponent<FiletreeActionMenuProps>({
   name: 'FiletreeActionMenu',
-  props: ['node', 'busy', 'onOpenFile', 'onDownloadFile', 'onRequestTrashFile'],
+  props: ['node', 'onOpenFile', 'onDownloadFile', 'onRequestTrashFile'],
 
   setup(props) {
     const t = useT()
     const open = ref(false)
     const compact = useIsCompactUi()
     return () => {
-      const alwaysVisible = compact.value || open.value || props.busy
+      const alwaysVisible = compact.value || open.value
       return (
         <ActionPopover
           label={t(FILETREE_ROW_I18N_KEYS.actionMenu)}
@@ -182,11 +171,11 @@ const FiletreeActionMenu = defineComponent<FiletreeActionMenuProps>({
           onOpenChange={(next) => {
             open.value = next
           }}
-          busy={props.busy}
           triggerClass={cn(
             'ml-auto size-5 shrink-0 p-0 transition-opacity duration-100',
             alwaysVisible && 'opacity-100',
-            !alwaysVisible && 'opacity-0 group-hover/filetree-row:opacity-100',
+            !alwaysVisible &&
+              'opacity-0 group-hover/filetree-row:opacity-100 group-focus-within/filetree-row:opacity-100',
           )}
           contentClass="min-w-32 max-w-56"
         >
@@ -198,9 +187,7 @@ const FiletreeActionMenu = defineComponent<FiletreeActionMenuProps>({
                     <div role="listitem">
                       <ActionPopoverItem
                         label={t(FILETREE_ROW_I18N_KEYS.open)}
-                        icon={<FileTerminal />}
-                        disabled={props.busy}
-                        busy={props.busy}
+                        icon={<Eye />}
                         onSelect={() => {
                           close()
                           props.onOpenFile?.(props.node)

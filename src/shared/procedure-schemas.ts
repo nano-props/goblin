@@ -122,7 +122,10 @@ export const WORKSPACE_PROCEDURE_SCHEMAS = {
     target: WorkspacePaneFilesystemExecutionTargetSchema,
     path: WorkspaceFilesystemPathSchema,
   }),
-  fileViewer: v.object({ target: WorkspacePaneFilesystemExecutionTargetSchema }),
+  filePreview: v.object({
+    target: WorkspacePaneFilesystemExecutionTargetSchema,
+    path: WorkspaceFilesystemPathSchema,
+  }),
   openTerminal: v.object({
     target: WorkspacePaneFilesystemExecutionTargetSchema,
     app: TerminalAppSchema,

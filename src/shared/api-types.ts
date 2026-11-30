@@ -231,14 +231,8 @@ export interface WorkspaceFilesystemTreeResult {
   readonly truncated: boolean
 }
 
-export type WorkspaceFileViewer = 'bat' | 'batcat' | 'cat' | 'type'
-export type WorkspaceFileViewerShell = 'posix' | 'cmd'
-
-export interface WorkspaceFileViewerResult {
-  readonly viewer: WorkspaceFileViewer
-  readonly shell: WorkspaceFileViewerShell
-  readonly executionRoot: string
-}
+export type WorkspaceFilePreview =
+  { readonly kind: 'text'; readonly text: string; readonly truncated: boolean } | { readonly kind: 'binary' }
 
 export type WorkspaceRuntimeOpenResult =
   | {

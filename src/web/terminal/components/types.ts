@@ -116,7 +116,8 @@ export interface TerminalCreateOptions {
   /**
    * Shell text to run as the terminal starts, before returning to an interactive shell.
    * The server stores this on the prepared logical session and starts the PTY only
-   * after the mounted xterm reports its fitted geometry.
+   * after the mounted xterm reports its fitted geometry. This option is retained
+   * for future terminal workflows. Current workspace UI actions leave it unset.
    *
    * Create dedupe treats requests as the same only when this command matches exactly.
    * If future create options affect the launched session, update the dedupe predicate too.

@@ -65,7 +65,6 @@ export type RemoteCommandKind =
   | { type: 'gitWorktreeAdd'; path: string; input: CreateWorktreeInput }
   | { type: 'gitWorktreeRemove'; path: string; worktreePath: string }
   | { type: 'trashFile'; path: string; filePath: string }
-  | { type: 'commandExists'; path: string; commandName: string }
   | { type: 'gitBranchDelete'; path: string; branch: string; force?: boolean }
   | { type: 'gitUpstream'; path: string; branch: string }
   | { type: 'gitIsAncestor'; path: string; ancestor: string; descendant: string }
@@ -458,8 +457,6 @@ function scriptForCommand(command: RemoteCommandKind): string {
       return `git -C ${shellQuote(command.path)} worktree remove -- ${shellQuote(command.worktreePath)}`
     case 'trashFile':
       return remoteTrashFileScript(command.path, command.filePath)
-    case 'commandExists':
-      return remoteCommandExistsScript(command.path, command.commandName)
     case 'gitBranchDelete':
       return `git -C ${shellQuote(command.path)} branch ${command.force ? '-D' : '-d'} -- ${shellQuote(command.branch)}`
     case 'gitUpstream':
@@ -601,18 +598,6 @@ function remoteDirectoryPaths(rootPath: string, prefix: string | undefined): { r
     .replace(/\/+$/u, '')
   const dir = normalizedPrefix ? `${root}/${shellQuote(normalizedPrefix)}` : root
   return { root, dir }
-}
-
-const REMOTE_COMMAND_NAME_RE = /^[A-Za-z0-9._+-]+$/
-
-function remoteCommandExistsScript(worktreePath: string, commandName: string): string {
-  if (!REMOTE_COMMAND_NAME_RE.test(commandName)) return 'exit 1'
-  const check = `command -v ${shellQuote(commandName)} >/dev/null 2>&1`
-  return [
-    `cd -- ${shellQuote(worktreePath)}`,
-    `if [ -n "$SHELL" ]; then "$SHELL" -ilc ${shellQuote(check)}; exit $?; fi`,
-    `exec /bin/sh -c ${shellQuote(check)}`,
-  ].join('\n')
 }
 
 function remoteWorktreeAddArgs(input: CreateWorktreeInput): string {

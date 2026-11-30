@@ -26,11 +26,10 @@ Use this doc for UI language and presentation rules.
   id in overlay state when opening the dialog rather than reading the live
   active target inside the host.
 - Show home-relative paths with `~` via existing `tildify` helpers.
-- Focus rings on shadcn primitives use `focusRingInset` / `focusRingVisibleInset`
-  from `src/web/components/ui/focus.ts`. These draw the ring _inside_ the
-  border box (box-shadow inset), so ancestor `overflow: hidden` /
-  `clip-path` / scroll containers can't slice the halo. Concentric outer
-  rings are clip-fragile.
+- Use `focusRingVisibleInset` for buttons and read-only surfaces. Use
+  `focusRingInset` for text inputs so editing focus is visible after a click.
+  Both draw the ring inside the border box so clipped or scrollable ancestors
+  leave it visible. The helpers live in `src/web/components/ui/focus.ts`.
 - 1px inline dividers go through `<Separator>` from `src/web/components/ui/separator.tsx`.
   Do not hand-roll equivalent inline divider styles. The primitive owns size,
   orientation, and theme behavior. Borders that are part of a surrounding

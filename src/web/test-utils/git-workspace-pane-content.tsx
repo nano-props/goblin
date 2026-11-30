@@ -59,7 +59,7 @@ const hoistedRepoClientMocks = vi.hoisted(() => ({
 }))
 const hoistedFiletreeClientMocks = vi.hoisted(() => ({
   getWorkspaceFilesystemTree: vi.fn(),
-  getWorkspaceFileViewer: vi.fn(),
+  getWorkspaceFilePreview: vi.fn(),
 }))
 const hoistedResponsiveMocks = vi.hoisted(() => ({ compact: false }))
 vi.mock('#/web/hooks/useResponsiveUiMode.tsx', () => ({
@@ -75,7 +75,7 @@ vi.mock('#/web/repos/client.ts', () => ({
 }))
 vi.mock('#/web/workspaces/filesystem/client.ts', () => ({
   getWorkspaceFilesystemTree: hoistedFiletreeClientMocks.getWorkspaceFilesystemTree,
-  getWorkspaceFileViewer: hoistedFiletreeClientMocks.getWorkspaceFileViewer,
+  getWorkspaceFilePreview: hoistedFiletreeClientMocks.getWorkspaceFilePreview,
 }))
 export const REPO_ID = workspaceIdForTest('goblin+file:///tmp/goblin-repo-workspace-content-repo')
 
@@ -221,10 +221,10 @@ beforeEach(() => {
   hoistedRepoClientMocks.getRepoLog.mockResolvedValue([])
   hoistedRepoClientMocks.openRepoUrl.mockResolvedValue({ ok: true, message: '' })
   hoistedFiletreeClientMocks.getWorkspaceFilesystemTree.mockResolvedValue({ nodes: [], truncated: false })
-  hoistedFiletreeClientMocks.getWorkspaceFileViewer.mockResolvedValue({
-    viewer: 'bat',
-    shell: 'posix',
-    executionRoot: '/tmp/repo',
+  hoistedFiletreeClientMocks.getWorkspaceFilePreview.mockResolvedValue({
+    kind: 'text',
+    text: 'example',
+    truncated: false,
   })
 })
 

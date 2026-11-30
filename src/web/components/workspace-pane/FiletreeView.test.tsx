@@ -62,10 +62,8 @@ const FiletreeViewHarness = defineComponent<FiletreeViewHarnessProps>({
     'isInitialLoading',
     'isReading',
     'loadingKeys',
-    'openingFileKeys',
     'error',
     'onSelect',
-    'onActivate',
     'onOpenFile',
     'onDownloadFile',
     'onRequestTrashFile',
@@ -96,10 +94,8 @@ const FiletreeViewHarness = defineComponent<FiletreeViewHarnessProps>({
         isInitialLoading={props.isInitialLoading}
         isReading={props.isReading ?? false}
         loadingKeys={props.loadingKeys}
-        openingFileKeys={props.openingFileKeys}
         error={props.error}
         onSelect={props.onSelect}
-        onActivate={props.onActivate}
         onOpenFile={props.onOpenFile}
         onDownloadFile={props.onDownloadFile}
         onRequestTrashFile={props.onRequestTrashFile}
@@ -376,16 +372,16 @@ describe('FiletreeView', () => {
     const actionButton = row('README.md').querySelector<HTMLButtonElement>('[data-action-popover-trigger]')
     expect(actionButton).toBeTruthy()
     expect(actionButton?.className).toContain('group-hover/filetree-row:opacity-100')
-    expect(actionButton?.className).not.toContain('group-focus-within/filetree-row:opacity-100')
+    expect(actionButton?.className).toContain('group-focus-within/filetree-row:opacity-100')
 
     await user.click(actionButton!)
 
     expect(row('README.md').getAttribute('aria-selected')).toBe('false')
-    expect(document.body.textContent).toMatch(/app-chrome\.open/)
+    expect(document.body.textContent).toMatch(/filetree\.preview/)
     expect(document.body.textContent).toMatch(/menu\.edit\.delete/)
     expect(document.body.querySelector('.border-t')).toBeTruthy()
     const openItem = Array.from(document.body.querySelectorAll<HTMLButtonElement>('button')).find(
-      (button) => button.textContent === 'app-chrome.open',
+      (button) => button.textContent === 'filetree.preview',
     )
     expect(document.activeElement).not.toBe(openItem)
 
@@ -411,32 +407,6 @@ describe('FiletreeView', () => {
     // visible at all times so the touch/compact UI keeps the menu reachable.
     expect(actionButton?.className).toContain('opacity-100')
     expect(actionButton?.className).not.toContain('group-hover/filetree-row:opacity-100')
-  })
-
-  test('keeps the file action menu trigger visible and busy while opening the file', async () => {
-    const user = userEvent.setup()
-    const tree: WorkspaceFilesystemTreeResult = { nodes: [fileNode('README.md')], truncated: false }
-    renderView({
-      tree,
-      isInitialLoading: false,
-      openingFileKeys: new Set(['README.md']),
-      error: null,
-      onOpenFile: vi.fn(),
-    })
-
-    const actionButton = row('README.md').querySelector<HTMLButtonElement>('[data-action-popover-trigger]')
-    expect(actionButton).toBeTruthy()
-    expect(actionButton?.getAttribute('aria-busy')).toBe('true')
-    expect(actionButton?.className).toContain('opacity-100')
-    expect(actionButton?.querySelector('svg.animate-spin')).toBeTruthy()
-
-    await user.click(actionButton!)
-
-    const openItem = Array.from(document.body.querySelectorAll<HTMLButtonElement>('button')).find(
-      (button) => button.textContent === 'app-chrome.open',
-    )
-    expect(openItem?.disabled).toBe(true)
-    expect(openItem?.querySelector('svg.animate-spin')).toBeTruthy()
   })
 
   test('opens a file on double click', async () => {
@@ -490,17 +460,17 @@ describe('FiletreeView', () => {
     expect(row('README.md').getAttribute('aria-selected')).toBe('true')
   })
 
-  test('emits onActivate on Enter key for files', async () => {
+  test('emits onOpenFile on Enter key for files', async () => {
     const user = userEvent.setup()
-    const onActivate = vi.fn()
+    const onOpenFile = vi.fn()
     const tree: WorkspaceFilesystemTreeResult = { nodes: [fileNode('README.md')], truncated: false }
-    renderView({ tree, isInitialLoading: false, error: null, onActivate })
+    renderView({ tree, isInitialLoading: false, error: null, onOpenFile })
 
     row('README.md').focus()
     await user.keyboard('{Enter}')
 
-    expect(onActivate).toHaveBeenCalledTimes(1)
-    expect(onActivate.mock.calls[0]?.[0]?.id).toBe('README.md')
+    expect(onOpenFile).toHaveBeenCalledTimes(1)
+    expect(onOpenFile.mock.calls[0]?.[0]?.id).toBe('README.md')
   })
 
   test('shows the truncated footer when truncated is true', () => {

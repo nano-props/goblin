@@ -195,14 +195,14 @@ describe('TerminalSession input, resize, and controller authority', () => {
 
     const inputWriter = session.captureInputWriter()
     if (!inputWriter) throw new Error('expected presented input writer')
-    expect(inputWriter("bat '/worktree/file.ts'\r")).toBe(true)
+    expect(inputWriter('pwd\r')).toBe(true)
     await flushUntil(() => terminalCalls.write.mock.calls.length > 0)
 
     expect(terminalCalls.write).toHaveBeenCalledTimes(1)
     expect(terminalCalls.write).toHaveBeenCalledWith({
       terminalRuntimeSessionId: 'pty_session_1_aaaaaaaaa',
       terminalRuntimeGeneration: 1,
-      data: "bat '/worktree/file.ts'\r",
+      data: 'pwd\r',
     })
   })
 

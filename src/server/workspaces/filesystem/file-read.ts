@@ -3,16 +3,16 @@ import { resolveWorkspaceFilesystemExecution } from '#/server/workspaces/filesys
 import { openLocalWorkspaceFileDownload } from '#/server/workspaces/filesystem/file-download-local.ts'
 import { openRemoteWorkspaceFileDownload } from '#/server/workspaces/filesystem/file-download-remote.ts'
 
-export interface WorkspaceFileDownload {
+export interface WorkspaceFileStream {
   filename: string
   stream: ReadableStream<Uint8Array>
 }
 
-export async function openWorkspaceFileDownload(
+export async function openWorkspaceFileStream(
   target: WorkspacePaneFilesystemExecutionTarget,
   filePath: string,
   signal?: AbortSignal,
-): Promise<WorkspaceFileDownload> {
+): Promise<WorkspaceFileStream> {
   const resolved = await resolveWorkspaceFilesystemExecution(target, { signal })
   if (resolved.transport === 'local') return await openLocalWorkspaceFileDownload(resolved, filePath)
   return await openRemoteWorkspaceFileDownload(target, resolved, filePath, signal)

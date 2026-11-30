@@ -412,7 +412,7 @@ export function installGoblinTestBridge(handlers: Record<string, ServerTestHandl
         }
         if (url.pathname === '/api/workspace/tree') return call('workspace.tree', body)
         if (url.pathname === '/api/workspace/trash-file') return call('workspace.trashFile', body)
-        if (url.pathname === '/api/workspace/file-viewer') return call('workspace.fileViewer', body)
+        if (url.pathname === '/api/workspace/file-preview') return call('workspace.filePreview', body)
         if (url.pathname === '/api/workspace/open-terminal') return call('workspace.openTerminal', body)
         if (url.pathname === '/api/workspace/open-editor') return call('workspace.openEditor', body)
         if (url.pathname === '/api/workspace/open-in-finder') return call('workspace.openInFinder', body)

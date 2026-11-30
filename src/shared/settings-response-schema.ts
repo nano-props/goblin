@@ -162,7 +162,6 @@ export const LanInfoSchema = v.strictObject({
 const TerminalAppAvailabilitySchema = v.strictObject({
   ghostty: v.boolean(),
   terminal: v.boolean(),
-  windowsTerminal: v.boolean(),
 })
 
 export const ExternalAppsSnapshotSchema = v.strictObject({

@@ -21,10 +21,10 @@ const mocks = vi.hoisted(() => ({
   probeLocalWorkspace: vi.fn(),
   probeWorkspace: vi.fn(),
   readWorkspaceFilesystemTree: vi.fn(),
-  readWorkspaceFileViewer: vi.fn(),
+  readWorkspaceFilePreview: vi.fn(),
   readWorkspaceDirectoryOverview: vi.fn(),
   trashWorkspaceFile: vi.fn(),
-  openWorkspaceFileDownload: vi.fn(),
+  openWorkspaceFileStream: vi.fn(),
   openWorkspaceTerminal: vi.fn(),
   openWorkspaceEditor: vi.fn(),
   openWorkspaceInFinder: vi.fn(),
@@ -43,15 +43,15 @@ vi.mock('#/server/workspaces/probe.ts', () => ({
 vi.mock('#/server/workspaces/filesystem/tree.ts', () => ({
   readWorkspaceFilesystemTree: mocks.readWorkspaceFilesystemTree,
 }))
-vi.mock('#/server/workspaces/filesystem/file-viewer.ts', () => ({
-  readWorkspaceFileViewer: mocks.readWorkspaceFileViewer,
+vi.mock('#/server/workspaces/filesystem/file-preview.ts', () => ({
+  readWorkspaceFilePreview: mocks.readWorkspaceFilePreview,
 }))
 vi.mock('#/server/workspaces/filesystem/directory-overview.ts', () => ({
   readWorkspaceDirectoryOverview: mocks.readWorkspaceDirectoryOverview,
 }))
 vi.mock('#/server/workspaces/filesystem/file-trash.ts', () => ({ trashWorkspaceFile: mocks.trashWorkspaceFile }))
-vi.mock('#/server/workspaces/filesystem/file-download.ts', () => ({
-  openWorkspaceFileDownload: mocks.openWorkspaceFileDownload,
+vi.mock('#/server/workspaces/filesystem/file-read.ts', () => ({
+  openWorkspaceFileStream: mocks.openWorkspaceFileStream,
 }))
 vi.mock('#/server/external-apps/workspace.ts', () => ({
   openWorkspaceTerminal: mocks.openWorkspaceTerminal,
@@ -92,18 +92,14 @@ describe('workspace routes', () => {
     mocks.probeLocalWorkspace.mockResolvedValue(readyPlainWorkspace)
     mocks.probeWorkspace.mockResolvedValue(readyPlainWorkspace)
     mocks.readWorkspaceFilesystemTree.mockResolvedValue({ nodes: [], truncated: false })
-    mocks.readWorkspaceFileViewer.mockResolvedValue({
-      viewer: 'cat',
-      shell: 'posix',
-      executionRoot: '/tmp/workspace-route',
-    })
+    mocks.readWorkspaceFilePreview.mockResolvedValue({ kind: 'text', text: 'example', truncated: false })
     mocks.readWorkspaceDirectoryOverview.mockResolvedValue({
       topLevelFileCount: 2,
       topLevelDirectoryCount: 1,
       lastModifiedAt: '2023-11-14T22:13:20.000Z',
     })
     mocks.trashWorkspaceFile.mockResolvedValue({ ok: true, message: '' })
-    mocks.openWorkspaceFileDownload.mockResolvedValue({
+    mocks.openWorkspaceFileStream.mockResolvedValue({
       filename: 'example.bin',
       stream: new Blob([new Uint8Array([0, 255, 1, 2])]).stream(),
     })
@@ -474,7 +470,9 @@ describe('workspace routes', () => {
     const target = workspaceRootTarget(WORKSPACE_ID, workspaceRuntimeId)
 
     expect((await post(app, '/tree', { target, prefix: 'src' })).status).toBe(200)
-    expect((await post(app, '/file-viewer', { target })).status).toBe(200)
+    const preview = await post(app, '/file-preview', { target, path: 'src/example.ts' })
+    expect(preview.status).toBe(200)
+    await expect(preview.json()).resolves.toEqual({ kind: 'text', text: 'example', truncated: false })
     expect((await post(app, '/trash-file', { target, path: 'src/example.ts' })).status).toBe(200)
     expect((await post(app, '/open-terminal', { target, app: 'ghostty' })).status).toBe(200)
     expect((await post(app, '/open-editor', { target, app: 'vscode' })).status).toBe(200)
@@ -484,13 +482,28 @@ describe('workspace routes', () => {
       prefix: 'src',
       signal: expect.any(AbortSignal),
     })
-    expect(mocks.readWorkspaceFileViewer).toHaveBeenCalledWith(target, expect.any(AbortSignal))
+    expect(mocks.readWorkspaceFilePreview).toHaveBeenCalledWith(target, 'src/example.ts', expect.any(AbortSignal))
     expect(mocks.trashWorkspaceFile).toHaveBeenCalledWith(target, 'src/example.ts', expect.any(AbortSignal))
     expect(mocks.openWorkspaceTerminal).toHaveBeenCalledWith(target, 'ghostty', expect.any(AbortSignal))
     expect(mocks.openWorkspaceEditor).toHaveBeenCalledWith(target, 'vscode', expect.any(AbortSignal))
     expect(mocks.openWorkspaceInFinder).toHaveBeenCalledWith(target, expect.any(AbortSignal))
     expect(mocks.publishUserWorkspaceFilesystemInvalidation).toHaveBeenCalledWith(USER_ID, { target })
     expect(mocks.publishUserRepoReadInvalidation).not.toHaveBeenCalled()
+  })
+
+  test('validates preview paths and runtime membership before reading file contents', async () => {
+    const app = createTestWorkspaceRoutes()
+    const workspaceRuntimeId = await openWorkspaceRuntime(app, WORKSPACE_ID)
+    const target = workspaceRootTarget(WORKSPACE_ID, workspaceRuntimeId)
+
+    const invalidPath = await post(app, '/file-preview', { target, path: '.' })
+    expect(invalidPath.status).toBe(400)
+
+    const staleTarget = workspaceRootTarget(WORKSPACE_ID, 'workspace-runtime-stale')
+    const stalePreview = await post(app, '/file-preview', { target: staleTarget, path: 'example.txt' })
+    expect(stalePreview.status).toBe(400)
+    await expect(stalePreview.json()).resolves.toMatchObject({ message: 'error.workspace-runtime-stale' })
+    expect(mocks.readWorkspaceFilePreview).not.toHaveBeenCalled()
   })
 
   test('serves a runtime-bound file from a browser-addressable URL', async () => {
@@ -511,7 +524,7 @@ describe('workspace routes', () => {
     expect(response.headers.get('content-disposition')).toBe(
       `attachment; filename="example.bin"; filename*=UTF-8''example.bin`,
     )
-    expect(mocks.openWorkspaceFileDownload).toHaveBeenCalledWith(target, 'src/example.bin', expect.any(AbortSignal))
+    expect(mocks.openWorkspaceFileStream).toHaveBeenCalledWith(target, 'src/example.bin', expect.any(AbortSignal))
   })
 
   test('publishes Git projection invalidation only for a Git worktree trash mutation', async () => {
@@ -586,7 +599,11 @@ describe('workspace routes', () => {
 
   test.each([
     ['/tree', mocks.readWorkspaceFilesystemTree, (target: ReturnType<typeof workspaceRootTarget>) => ({ target })],
-    ['/file-viewer', mocks.readWorkspaceFileViewer, (target: ReturnType<typeof workspaceRootTarget>) => ({ target })],
+    [
+      '/file-preview',
+      mocks.readWorkspaceFilePreview,
+      (target: ReturnType<typeof workspaceRootTarget>) => ({ target, path: 'src/example.ts' }),
+    ],
     [
       '/trash-file',
       mocks.trashWorkspaceFile,

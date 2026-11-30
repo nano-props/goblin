@@ -27,7 +27,6 @@ import type { CreateWorktreeInput } from '#/shared/worktree-create.ts'
 import { WORKTREE_COMMAND_TIMEOUT_MS } from '#/shared/worktree-operation-timeouts.ts'
 import type { RemoteCommandRunner } from '#/system/ssh/commands.ts'
 import { remoteCommandOutcome, remoteExecResult } from '#/system/ssh/command-execution.ts'
-import { isRemoteCommandName, remoteCommandExistsAtPath } from '#/system/ssh/command-probe.ts'
 import { REMOTE_GIT_BRANCH_OPERATION_TIMEOUT_MS } from '#/system/ssh/git/timeouts.ts'
 import { runRemoteWorktreeStatusProbe } from '#/system/ssh/git/status-admission.ts'
 import {
@@ -160,32 +159,6 @@ export async function trashRemoteFile(
   if (options.signal?.aborted) return { ok: false, message: 'cancelled' }
   if (!result.ok) return remoteExecResult(result)
   return { ok: true, message: 'ok' }
-}
-
-export async function remoteCommandExists(
-  target: RemoteWorkspaceTarget,
-  worktreePath: string,
-  commandName: string,
-  options: {
-    signal?: AbortSignal
-    run?: RemoteCommandRunner
-    knownWorktrees?: ReadonlyArray<WorktreeInfo>
-  } = {},
-): Promise<boolean> {
-  if (!isRemoteCommandName(commandName)) return false
-  const run: RemoteCommandRunner = options.run ?? ((command, t, runOptions) => runRemoteCommand(t, command, runOptions))
-  // This helper answers only "can this already-authorized worktree run
-  // this command?". It returns false for invalid command names,
-  // unresolved worktrees, and failed probes, so callers that need to
-  // surface worktree/remote read failures must resolve the worktree
-  // first with `resolveRemoteWorktree`.
-  const known = await resolveKnownRemoteWorktree(target, worktreePath, {
-    signal: options.signal,
-    run,
-    knownWorktrees: options.knownWorktrees,
-  })
-  if ('ok' in known) return false
-  return await remoteCommandExistsAtPath(target, known.path, commandName, { signal: options.signal, run })
 }
 
 export async function resolveRemoteWorktree(

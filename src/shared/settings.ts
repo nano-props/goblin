@@ -3,7 +3,7 @@ import type { ColorTheme } from '#/shared/color-theme.ts'
 export const THEME_PREF_VALUES = ['auto', 'light', 'dark'] as const
 export const LANG_VALUES = ['en', 'zh', 'ko', 'ja'] as const
 export const LANG_PREF_VALUES = ['auto', ...LANG_VALUES] as const
-export const TERMINAL_APP_VALUES = ['ghostty', 'terminal', 'windowsTerminal'] as const
+export const TERMINAL_APP_VALUES = ['ghostty', 'terminal'] as const
 export const EDITOR_APP_VALUES = ['vscode'] as const
 
 export type ThemePref = (typeof THEME_PREF_VALUES)[number]

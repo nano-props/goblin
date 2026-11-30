@@ -9,10 +9,10 @@ import {
   withWorkspaceRuntimeAdmission,
 } from '#/server/workspaces/runtime/authority.ts'
 import { readWorkspaceFilesystemTree } from '#/server/workspaces/filesystem/tree.ts'
-import { readWorkspaceFileViewer } from '#/server/workspaces/filesystem/file-viewer.ts'
+import { readWorkspaceFilePreview } from '#/server/workspaces/filesystem/file-preview.ts'
 import { readWorkspaceDirectoryOverview } from '#/server/workspaces/filesystem/directory-overview.ts'
 import { trashWorkspaceFile } from '#/server/workspaces/filesystem/file-trash.ts'
-import { openWorkspaceFileDownload } from '#/server/workspaces/filesystem/file-download.ts'
+import { openWorkspaceFileStream } from '#/server/workspaces/filesystem/file-read.ts'
 import { openWorkspaceEditor, openWorkspaceInFinder, openWorkspaceTerminal } from '#/server/external-apps/workspace.ts'
 import {
   requireCurrentWorkspaceRuntime,
@@ -198,8 +198,8 @@ export function createWorkspaceRoutes(options: {
     )
   })
 
-  app.post('/file-viewer', async (c) => {
-    const { target } = await parseHttpBody(WORKSPACE_PROCEDURE_SCHEMAS.fileViewer, c)
+  app.post('/file-preview', async (c) => {
+    const { target, path } = await parseHttpBody(WORKSPACE_PROCEDURE_SCHEMAS.filePreview, c)
     const executionTarget = requiredFilesystemExecutionTarget(target)
     const userId = requireCurrentWorkspaceRuntime(
       userIdFromContext(c),
@@ -209,8 +209,8 @@ export function createWorkspaceRoutes(options: {
     return c.json(
       await runWorkspaceRuntimeRequest({
         userId,
-        run: () => readWorkspaceFileViewer(executionTarget, c.req.raw.signal),
-        label: 'file-viewer',
+        run: () => readWorkspaceFilePreview(executionTarget, path, c.req.raw.signal),
+        label: 'file-preview',
         signal: c.req.raw.signal,
       }),
     )
@@ -266,7 +266,7 @@ export function createWorkspaceRoutes(options: {
     const userId = requireCurrentWorkspaceRuntime(userIdFromContext(c), target.workspaceId, target.workspaceRuntimeId)
     const download = await runWorkspaceRuntimeRequest({
       userId,
-      run: () => openWorkspaceFileDownload(target, input.path, c.req.raw.signal),
+      run: () => openWorkspaceFileStream(target, input.path, c.req.raw.signal),
       label: 'download-file',
       signal: c.req.raw.signal,
     })

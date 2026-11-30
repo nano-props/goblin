@@ -27,7 +27,6 @@ import { encodeRemoteWorktreeBootstrapRecord } from '#/test-utils/remote-worktre
 import { installLinuxStatShim } from '#/test-utils/linux-stat-shim.ts'
 
 const originalPath = process.env.PATH
-const originalPathExt = process.env.PATHEXT
 const tempDirs: string[] = []
 const testPosix = process.platform === 'win32' ? test.skip : test
 
@@ -40,8 +39,6 @@ function linuxStatEnv(): NodeJS.ProcessEnv {
 afterEach(() => {
   if (originalPath === undefined) delete process.env.PATH
   else process.env.PATH = originalPath
-  if (originalPathExt === undefined) delete process.env.PATHEXT
-  else process.env.PATHEXT = originalPathExt
   for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
@@ -202,11 +199,10 @@ describe('remote ssh command builders', () => {
     const dir = path.join(os.tmpdir(), `goblin-ssh-test-${Date.now()}-${process.pid}`)
     tempDirs.push(dir)
     mkdirSync(dir, { recursive: true })
-    const executable = path.join(dir, process.platform === 'win32' ? 'ssh.exe' : 'ssh')
+    const executable = path.join(dir, 'ssh')
     writeFileSync(executable, '#!/bin/sh\nexit 0\n')
-    if (process.platform !== 'win32') chmodSync(executable, 0o755)
+    chmodSync(executable, 0o755)
     process.env.PATH = dir
-    process.env.PATHEXT = '.EXE'
 
     const invocation = buildRemoteTerminalInvocation(target(), '/srv/repo')
 
@@ -215,7 +211,6 @@ describe('remote ssh command builders', () => {
 
   test('falls back to the bare "ssh" name when no executable is on PATH', () => {
     process.env.PATH = path.join(os.tmpdir(), 'definitely-not-on-path-' + process.pid)
-    delete process.env.PATHEXT
 
     const invocation = buildRemoteTerminalInvocation(target(), '/srv/repo')
 
@@ -226,15 +221,10 @@ describe('remote ssh command builders', () => {
     const dir = path.join(os.tmpdir(), `goblin-ssh-test-${Date.now()}-${process.pid}`)
     tempDirs.push(dir)
     mkdirSync(dir, { recursive: true })
-    const candidate = path.join(dir, process.platform === 'win32' ? 'ssh.exe' : 'ssh')
-    if (process.platform === 'win32') {
-      mkdirSync(candidate)
-    } else {
-      writeFileSync(candidate, '#!/bin/sh\nexit 0\n')
-      chmodSync(candidate, 0o644)
-    }
+    const candidate = path.join(dir, 'ssh')
+    writeFileSync(candidate, '#!/bin/sh\nexit 0\n')
+    chmodSync(candidate, 0o644)
     process.env.PATH = dir
-    process.env.PATHEXT = '.EXE'
 
     const invocation = buildRemoteTerminalInvocation(target(), '/srv/repo')
 
@@ -280,11 +270,11 @@ describe('remote ssh command builders', () => {
 
   test('remote terminal startup shell command runs before returning to an interactive shell', () => {
     const invocation = buildRemoteTerminalInvocation(target(), '/srv/repo worktree', {
-      startupShellCommand: "  bat '/srv/repo worktree/README.md'\r",
+      startupShellCommand: "  ls '/srv/repo worktree/README.md'\r",
     })
 
     expect(invocation.script).toContain(
-      `cd '/srv/repo worktree' && exec "\${SHELL:-/bin/sh}" -ilc '  bat '\\''/srv/repo worktree/README.md'\\''`,
+      `cd '/srv/repo worktree' && exec "\${SHELL:-/bin/sh}" -ilc '  ls '\\''/srv/repo worktree/README.md'\\''`,
     )
     expect(invocation.script).toContain('exec "${SHELL:-/bin/sh}" -l')
   })
@@ -363,28 +353,6 @@ describe('remote ssh command builders', () => {
     expect(invocation.script).toContain('check-ignore')
     expect(invocation.script).toContain('ls-files -- "$rel"')
     expect(invocation.script).not.toContain('ls-files -co --exclude-standard -z')
-  })
-
-  test('remote commandExists checks the command in the remote login shell', () => {
-    const invocation = buildRemoteCommandInvocation(target(), {
-      type: 'commandExists',
-      path: '/srv/repo worktree',
-      commandName: 'bat',
-    })
-
-    expect(invocation.script).toContain("cd -- '/srv/repo worktree'")
-    expect(invocation.script).toContain('"$SHELL" -ilc')
-    expect(invocation.script).toContain("command -v '\\''bat'\\'' >/dev/null 2>&1")
-  })
-
-  test('remote commandExists rejects unsafe command names', () => {
-    const invocation = buildRemoteCommandInvocation(target(), {
-      type: 'commandExists',
-      path: '/srv/repo',
-      commandName: 'bat; touch /tmp/pwned',
-    })
-
-    expect(invocation.script).toBe('exit 1')
   })
 
   test('remote branch delete push quotes remote and branch arguments', () => {

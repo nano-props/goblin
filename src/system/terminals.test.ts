@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { openInPreferredTerminal, openRemoteInPreferredTerminal } from '#/system/terminals.ts'
 import { openInAppleTerminal, openRemoteInAppleTerminal, isAppleTerminalInstalled } from '#/system/apple-terminal.ts'
 import { isGhosttyInstalled, openInGhostty, openRemoteInGhostty } from '#/system/ghostty.ts'
-import { isWindowsTerminalInstalled, openInWindowsTerminal } from '#/system/windows-terminal.ts'
 
 vi.mock('#/system/ghostty.ts', () => ({
   isGhosttyInstalled: vi.fn(() => false),
@@ -14,11 +13,6 @@ vi.mock('#/system/apple-terminal.ts', () => ({
   isAppleTerminalInstalled: vi.fn(async () => true),
   openInAppleTerminal: vi.fn(async (path: string) => ({ ok: true, message: path })),
   openRemoteInAppleTerminal: vi.fn(async (alias: string, path: string) => ({ ok: true, message: `${alias}:${path}` })),
-}))
-
-vi.mock('#/system/windows-terminal.ts', () => ({
-  isWindowsTerminalInstalled: vi.fn(() => false),
-  openInWindowsTerminal: vi.fn(async (path: string) => ({ ok: true, message: path })),
 }))
 
 describe('openInPreferredTerminal', () => {
@@ -85,20 +79,6 @@ describe('openInPreferredTerminal', () => {
     expect(openInAppleTerminal).not.toHaveBeenCalled()
     expect(openInGhostty).not.toHaveBeenCalled()
   })
-
-  test('opens Windows Terminal explicitly on win32 when detection reports available', async () => {
-    setPlatform('win32')
-    vi.mocked(isWindowsTerminalInstalled).mockReturnValue(true)
-
-    await expect(openInPreferredTerminal('C:\\repo', 'windowsTerminal')).resolves.toEqual({
-      ok: true,
-      message: 'C:\\repo',
-    })
-
-    expect(openInWindowsTerminal).toHaveBeenCalledWith('C:\\repo')
-    expect(openInAppleTerminal).not.toHaveBeenCalled()
-    expect(openInGhostty).not.toHaveBeenCalled()
-  })
 })
 
 describe('openRemoteInPreferredTerminal', () => {
@@ -149,16 +129,5 @@ describe('openRemoteInPreferredTerminal', () => {
     })
     expect(openRemoteInGhostty).not.toHaveBeenCalled()
     expect(openRemoteInAppleTerminal).not.toHaveBeenCalled()
-  })
-
-  test('returns error.remote-terminal-not-supported when the resolved backend has no openRemote', async () => {
-    setPlatform('win32')
-    vi.mocked(isWindowsTerminalInstalled).mockReturnValue(true)
-
-    await expect(openRemoteInPreferredTerminal('prod', '/srv/repo', 'windowsTerminal')).resolves.toEqual({
-      ok: false,
-      message: 'error.remote-terminal-not-supported',
-    })
-    expect(openInWindowsTerminal).not.toHaveBeenCalled()
   })
 })

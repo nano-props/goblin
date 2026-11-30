@@ -1,7 +1,7 @@
-import { RotateCw, SquareTerminal } from '@lucide/vue'
+import { RotateCw } from '@lucide/vue'
 import { defineComponent } from 'vue'
 import type { FunctionalComponent, PropType, SVGAttributes } from 'vue'
-import type { EditorApp } from '#/shared/settings.ts'
+import type { EditorApp, TerminalApp } from '#/shared/settings.ts'
 import { Badge } from '#/web/components/ui/badge.tsx'
 import { Button } from '#/web/components/ui/button.tsx'
 import { AppleTerminalIcon } from '#/web/components/ExternalAppIcon/AppleTerminalIcon.tsx'
@@ -23,7 +23,7 @@ interface ExternalToolItem {
   detail?: string | null
 }
 
-const ALL_TERMINAL_APPS: ExternalToolItem[] = [
+const ALL_TERMINAL_APPS = [
   {
     id: 'ghostty',
     Icon: GhosttyIcon,
@@ -36,28 +36,11 @@ const ALL_TERMINAL_APPS: ExternalToolItem[] = [
     titleKey: 'settings.apps.tool.terminal.title',
     commandKey: 'settings.apps.tool.terminal.command',
   },
-  {
-    id: 'windowsTerminal',
-    Icon: SquareTerminal,
-    titleKey: 'settings.apps.tool.windows-terminal.title',
-    commandKey: 'settings.apps.tool.windows-terminal.command',
-  },
-]
+] as const satisfies readonly (ExternalToolItem & { id: TerminalApp })[]
 
-type BootstrapPlatform = ClientPlatform
-const PLATFORM_TERMINAL_IDS: Record<BootstrapPlatform, ReadonlySet<string>> = {
-  win32: new Set(['windowsTerminal']),
+const PLATFORM_TERMINAL_IDS: Partial<Record<ClientPlatform, ReadonlySet<TerminalApp>>> = {
   darwin: new Set(['ghostty', 'terminal']),
   linux: new Set(['ghostty']),
-  aix: new Set(['ghostty']),
-  android: new Set(['ghostty']),
-  cygwin: new Set(['ghostty']),
-  freebsd: new Set(['ghostty']),
-  haiku: new Set(['ghostty']),
-  netbsd: new Set(['ghostty']),
-  openbsd: new Set(['ghostty']),
-  sunos: new Set(['ghostty']),
-  web: new Set<string>(),
 }
 
 const EDITOR_APPS = [
@@ -144,7 +127,7 @@ export const ExternalAppSettings = defineComponent({
       const terminalAppAvailability = snapshot.terminal.appAvailability
       const editorAppAvailability = snapshot.editor.appAvailability
       const visibleTerminalIds = PLATFORM_TERMINAL_IDS[platform.value]
-      const terminalApps = ALL_TERMINAL_APPS.filter((item) => visibleTerminalIds.has(item.id))
+      const terminalApps = ALL_TERMINAL_APPS.filter((item) => visibleTerminalIds?.has(item.id))
       return (
         <>
           <SettingsGroup
@@ -170,7 +153,7 @@ export const ExternalAppSettings = defineComponent({
             <DetectionList
               items={terminalApps.map((item) => ({
                 ...item,
-                available: terminalAppAvailability[item.id as keyof typeof terminalAppAvailability] ?? false,
+                available: terminalAppAvailability[item.id],
               }))}
             />
           </SettingsGroup>

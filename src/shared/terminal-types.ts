@@ -115,7 +115,10 @@ export interface TerminalAttachInput {
 
 export interface TerminalCreateInput {
   kind: 'primary' | 'additional'
-  /** Shell text to run as the terminal starts, before returning to an interactive shell. */
+  /**
+   * Shell text to run before the terminal returns to its interactive shell.
+   * Retained for future terminal workflows. Current workspace UI actions leave it unset.
+   */
   startupShellCommand?: string
   target: TerminalExecutionTarget
 }

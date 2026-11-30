@@ -43,6 +43,49 @@ test('Bun worker preserves final output, geometry, Unicode and kill completion',
   expect(result.output).toContain('中文\r\n')
 })
 
+test('Bun worker runs the startup command before accepting interactive input', async () => {
+  const supervisorModule = new URL('./pty-supervisor-worker.ts', import.meta.url).href
+  const entry = new URL('../main.ts', import.meta.url).pathname
+  const { stdout } = await execa(
+    'bun',
+    [
+      '--eval',
+      `
+    import { WorkerBackedPtySupervisor } from ${JSON.stringify(supervisorModule)}
+    const supervisor = new WorkerBackedPtySupervisor({
+      workerCommand: [process.execPath, ${JSON.stringify(entry)}, '--pty-worker'],
+    })
+    try {
+      const result = await supervisor.spawn({
+        startupShellCommand: "printf '%s\\\\n' startup-ready",
+        cwd: process.cwd(), cols: 80, rows: 24,
+      })
+      if (!result.ok) throw new Error(result.message)
+      let output = ''
+      const started = Promise.withResolvers()
+      const claim = result.events.claim({
+        onData(event) {
+          output += event.data
+          if (output.includes('startup-ready\\r\\n')) started.resolve()
+        },
+        onExit() { started.reject(new Error('Shell exited before its startup output')) },
+      })
+      claim.activate()
+      await started.promise
+      const written = await supervisor.write(result.handle, "printf '%s\\\\n' interactive-ready; exit\\n")
+      await supervisor.waitForExit(result.handle)
+      console.log(JSON.stringify({ output, written }))
+    } finally { supervisor.shutdown() }
+  `,
+    ],
+    { timeout: 8_000, env: { GOBLIN_NODE_LOG_LEVEL: 'silent', SHELL: '/bin/sh' } },
+  )
+  const result = JSON.parse(stdout)
+  expect(result.written).toEqual({ status: 'accepted' })
+  expect(result.output).toContain('startup-ready\r\n')
+  expect(result.output).toContain('interactive-ready\r\n')
+})
+
 test('Bun worker retires an exited shell while a background process still holds the PTY', async () => {
   const supervisorModule = new URL('./pty-supervisor-worker.ts', import.meta.url).href
   const entry = new URL('../main.ts', import.meta.url).pathname

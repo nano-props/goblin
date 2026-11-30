@@ -93,8 +93,7 @@ export function buildCanonicalSshConnectionSnapshot(
 
 function capturedConnectionArgs(target: RemoteWorkspaceTarget): string[] {
   if (!target.sshConnection) return []
-  const nullConfig = process.platform === 'win32' ? 'NUL' : '/dev/null'
-  return ['-F', nullConfig, ...target.sshConnection.options.flatMap((option) => ['-o', option])]
+  return ['-F', '/dev/null', ...target.sshConnection.options.flatMap((option) => ['-o', option])]
 }
 
 export function buildCanonicalSshInvocation(
@@ -141,13 +140,11 @@ function normalizeTerminalStartupShellCommand(command: string | undefined): stri
 }
 
 function findExecutableOnPath(name: string): string | null {
-  const pathEnv = process.env.PATH || process.env.Path || process.env.path || ''
+  const pathEnv = process.env.PATH ?? ''
   for (const dir of pathEnv.split(path.delimiter)) {
     if (!dir) continue
-    for (const candidateName of executableNames(name)) {
-      const candidate = path.join(dir, candidateName)
-      if (isExecutableFile(candidate)) return candidate
-    }
+    const candidate = path.join(dir, name)
+    if (isExecutableFile(candidate)) return candidate
   }
   return null
 }
@@ -160,13 +157,4 @@ function isExecutableFile(candidate: string): boolean {
   } catch {
     return false
   }
-}
-
-function executableNames(name: string): string[] {
-  if (process.platform !== 'win32' || path.extname(name)) return [name]
-  const extensions = (process.env.PATHEXT || '.COM;.EXE;.BAT;.CMD')
-    .split(';')
-    .map((ext) => ext.trim().toLowerCase())
-    .filter(Boolean)
-  return [name, ...extensions.map((ext) => `${name}${ext}`)]
 }

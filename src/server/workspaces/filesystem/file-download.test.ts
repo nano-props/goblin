@@ -20,7 +20,8 @@ vi.mock('#/system/ssh/invocation.ts', () => ({
   buildCanonicalSshInvocation: mocks.buildCanonicalSshInvocation,
   ensureSshControlDirectory: mocks.ensureSshControlDirectory,
 }))
-import { openWorkspaceFileDownload } from '#/server/workspaces/filesystem/file-download.ts'
+import { readWorkspaceFilePreview } from '#/server/workspaces/filesystem/file-preview.ts'
+import { openWorkspaceFileStream } from '#/server/workspaces/filesystem/file-read.ts'
 
 const target = {
   kind: 'workspace-root' as const,
@@ -70,7 +71,7 @@ describe('workspace file download', () => {
     await mkdir(path.join(root, 'fixtures'))
     await writeFile(path.join(root, 'fixtures', 'sample.bin'), bytes)
 
-    const download = await openWorkspaceFileDownload(target, 'fixtures/sample.bin')
+    const download = await openWorkspaceFileStream(target, 'fixtures/sample.bin')
 
     expect(download.filename).toBe('sample.bin')
     expect(new Uint8Array(await new Response(download.stream).arrayBuffer())).toEqual(bytes)
@@ -82,7 +83,7 @@ describe('workspace file download', () => {
       await writeFile(path.join(outside, 'secret.txt'), 'private')
       await symlink(outside, path.join(root, 'linked'))
 
-      await expect(openWorkspaceFileDownload(target, 'linked/secret.txt')).rejects.toMatchObject({
+      await expect(openWorkspaceFileStream(target, 'linked/secret.txt')).rejects.toMatchObject({
         message: 'error.invalid-path',
       })
     } finally {
@@ -92,7 +93,7 @@ describe('workspace file download', () => {
 
   test('rejects directories', async () => {
     await mkdir(path.join(root, 'folder'))
-    await expect(openWorkspaceFileDownload(target, 'folder')).rejects.toMatchObject({
+    await expect(openWorkspaceFileStream(target, 'folder')).rejects.toMatchObject({
       message: 'error.file-download-regular-file-required',
     })
   })
@@ -100,14 +101,14 @@ describe('workspace file download', () => {
   test.runIf(process.platform !== 'win32')('rejects a named pipe without waiting for a writer', async () => {
     await execa('mkfifo', [path.join(root, 'pipe')])
 
-    await expect(openWorkspaceFileDownload(target, 'pipe')).rejects.toMatchObject({
+    await expect(openWorkspaceFileStream(target, 'pipe')).rejects.toMatchObject({
       code: 'BAD_REQUEST',
       message: 'error.file-download-regular-file-required',
     })
   })
 
   test('reports a missing file as a client error', async () => {
-    await expect(openWorkspaceFileDownload(target, 'missing.txt')).rejects.toMatchObject({
+    await expect(openWorkspaceFileStream(target, 'missing.txt')).rejects.toMatchObject({
       code: 'BAD_REQUEST',
       message: 'error.file-not-found',
     })
@@ -123,7 +124,7 @@ describe('workspace file download', () => {
       script,
     }))
 
-    const download = await openWorkspaceFileDownload(target, 'sample.bin')
+    const download = await openWorkspaceFileStream(target, 'sample.bin')
 
     expect(new Uint8Array(await new Response(download.stream).arrayBuffer())).toEqual(bytes)
   })
@@ -137,7 +138,7 @@ describe('workspace file download', () => {
       script,
     }))
 
-    await expect(openWorkspaceFileDownload(target, 'sample.bin')).rejects.toMatchObject({
+    await expect(openWorkspaceFileStream(target, 'sample.bin')).rejects.toMatchObject({
       code: 'BAD_REQUEST',
       message: 'error.file-download-protocol-invalid',
     })
@@ -152,7 +153,7 @@ describe('workspace file download', () => {
       script: 'exec sleep 60',
     })
 
-    const download = expect(openWorkspaceFileDownload(target, 'sample.bin')).rejects.toMatchObject({
+    const download = expect(openWorkspaceFileStream(target, 'sample.bin')).rejects.toMatchObject({
       name: 'RemoteWorkspaceRuntimeFailureError',
       reason: 'timeout',
       workspaceId: target.workspaceId,
@@ -163,5 +164,49 @@ describe('workspace file download', () => {
     await advanceTimersAndFlush(15_000)
 
     await download
+  })
+})
+
+describe('workspace file preview', () => {
+  test('distinguishes empty text and unsupported content', async () => {
+    await writeFile(path.join(root, 'empty.txt'), '')
+    await writeFile(path.join(root, 'binary.dat'), new Uint8Array([0, 65]))
+    await writeFile(path.join(root, 'invalid.txt'), new Uint8Array([255]))
+
+    await expect(readWorkspaceFilePreview(target, 'empty.txt')).resolves.toEqual({
+      kind: 'text',
+      text: '',
+      truncated: false,
+    })
+    await expect(readWorkspaceFilePreview(target, 'binary.dat')).resolves.toEqual({ kind: 'binary' })
+    await expect(readWorkspaceFilePreview(target, 'invalid.txt')).resolves.toEqual({ kind: 'binary' })
+  })
+
+  test('reports complete text when the file is exactly the preview limit', async () => {
+    const text = 'a'.repeat(256 * 1024)
+    await writeFile(path.join(root, 'exact.txt'), text)
+
+    await expect(readWorkspaceFilePreview(target, 'exact.txt')).resolves.toEqual({
+      kind: 'text',
+      text,
+      truncated: false,
+    })
+  })
+
+  test.runIf(process.platform !== 'win32')('bounds remote text and omits a partial UTF-8 character', async () => {
+    const prefix = 'a'.repeat(256 * 1024 - 1)
+    await writeFile(path.join(root, 'large.txt'), prefix + '界' + 'b'.repeat(256 * 1024))
+    mockRemoteExecution()
+    mocks.buildCanonicalSshInvocation.mockImplementation((_target, script) => ({
+      command: 'sh',
+      args: ['-c', script],
+      script,
+    }))
+
+    await expect(readWorkspaceFilePreview(target, 'large.txt')).resolves.toEqual({
+      kind: 'text',
+      text: prefix,
+      truncated: true,
+    })
   })
 })

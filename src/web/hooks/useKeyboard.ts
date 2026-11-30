@@ -189,7 +189,7 @@ export function useKeyboard(options: Options) {
     const interactiveTarget = isInteractiveTarget(e.target)
 
     if (action === 'dismiss') {
-      if (overlayOpen) return
+      if (overlayOpen || (e.target instanceof Element && e.target.closest('[aria-keyshortcuts~="Escape"]'))) return
       const active = activeElement()
       if (!active || active === document.body || active === document.documentElement) return
       e.preventDefault()

@@ -238,7 +238,7 @@ describe('GitWorkspacePaneToolbar external-apps', () => {
     seedHostInfoForTest({ homeDir: '/Users/tester', platform: 'win32' })
     runtimeExternalAppSettings.value = {
       terminalAvailable: false,
-      terminalAppAvailability: { ghostty: false, terminal: false, windowsTerminal: false },
+      terminalAppAvailability: { ghostty: false, terminal: false },
       editorAvailable: false,
       editorAppAvailability: { vscode: false },
     }

@@ -89,7 +89,7 @@ const hoistedToolbarResponsiveMocks = vi.hoisted(() => ({ compactUi: false }))
 const hoistedRuntimeExternalAppSettings = vi.hoisted(() => ({
   value: {
     terminalAvailable: true,
-    terminalAppAvailability: { ghostty: true, terminal: true, windowsTerminal: false },
+    terminalAppAvailability: { ghostty: true, terminal: true },
     editorAvailable: true,
     editorAppAvailability: { vscode: true },
   },
@@ -163,7 +163,7 @@ export function renderInJsdom(element: VNode) {
 export function defaultRuntimeExternalAppSettings() {
   return {
     terminalAvailable: true,
-    terminalAppAvailability: { ghostty: true, terminal: true, windowsTerminal: false },
+    terminalAppAvailability: { ghostty: true, terminal: true },
     editorAvailable: true,
     editorAppAvailability: { vscode: true },
   }

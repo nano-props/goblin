@@ -183,11 +183,10 @@ export const WorkspaceFilesystemTreeResponseSchema = v.strictObject({
   ),
   truncated: v.boolean(),
 })
-export const WorkspaceFileViewerResponseSchema = v.strictObject({
-  viewer: v.picklist(['bat', 'batcat', 'cat', 'type']),
-  shell: v.picklist(['posix', 'cmd']),
-  executionRoot: NonEmptyStringSchema,
-})
+export const WorkspaceFilePreviewResponseSchema = v.variant('kind', [
+  v.strictObject({ kind: v.literal('text'), text: v.string(), truncated: v.boolean() }),
+  v.strictObject({ kind: v.literal('binary') }),
+])
 
 export const ResolveRemoteTargetResponseSchema = v.union([
   v.strictObject({ target: RemoteWorkspaceTargetResponseSchema }),

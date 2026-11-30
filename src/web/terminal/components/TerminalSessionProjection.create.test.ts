@@ -548,12 +548,12 @@ describe('TerminalSessionProjection create flow', () => {
   })
 
   test('passes a startup shell command through terminal create', async () => {
-    await projection.createTerminal(terminalBase(), { startupShellCommand: "bat '/repo/README.md'\r" })
+    await projection.createTerminal(terminalBase(), { startupShellCommand: "ls '/repo/README.md'\r" })
 
     expect(mocks.createMock).toHaveBeenCalledWith({
       target: terminalBase().target,
       kind: 'additional',
-      startupShellCommand: "bat '/repo/README.md'\r",
+      startupShellCommand: "ls '/repo/README.md'\r",
     })
   })
 
@@ -568,14 +568,14 @@ describe('TerminalSessionProjection create flow', () => {
     })
     expect(mocks.createMock).not.toHaveBeenCalled()
 
-    startupCommand.resolve("bat '/repo/README.md'\r")
+    startupCommand.resolve("ls '/repo/README.md'\r")
     await vi.waitFor(() => expect(mocks.createMock).toHaveBeenCalledTimes(1))
 
     await expect(create).resolves.toBe('term-111111111111111111111')
     expect(mocks.createMock).toHaveBeenCalledWith({
       target: terminalBase().target,
       kind: 'additional',
-      startupShellCommand: "bat '/repo/README.md'\r",
+      startupShellCommand: "ls '/repo/README.md'\r",
     })
   })
 
@@ -592,7 +592,7 @@ describe('TerminalSessionProjection create flow', () => {
     projection.destroy()
     await createExpectation
 
-    startupCommand.resolve("bat '/repo/README.md'\r")
+    startupCommand.resolve("ls '/repo/README.md'\r")
     await waitForNextMacrotask()
 
     expect(mocks.createMock).not.toHaveBeenCalled()
@@ -605,7 +605,7 @@ describe('TerminalSessionProjection create flow', () => {
     mocks.createMock.mockReturnValueOnce(first.promise)
 
     const base = terminalBase()
-    const options = { startupShellCommand: "bat '/repo/a.ts'\r" }
+    const options = { startupShellCommand: "ls '/repo/a.ts'\r" }
 
     const firstCreate = projection.createTerminal(base, options)
     await vi.waitFor(() => expect(mocks.createMock).toHaveBeenCalledTimes(1))
@@ -627,7 +627,7 @@ describe('TerminalSessionProjection create flow', () => {
     mocks.createMock.mockReturnValueOnce(first.promise)
 
     const base = terminalBase()
-    const options = { startupShellCommand: "bat '/repo/a.ts'\r" }
+    const options = { startupShellCommand: "ls '/repo/a.ts'\r" }
 
     const firstCreate = projection.createTerminalWithAdmission(base, options)
     await vi.waitFor(() => expect(mocks.createMock).toHaveBeenCalledTimes(1))
@@ -687,10 +687,10 @@ describe('TerminalSessionProjection create flow', () => {
     mocks.createMock.mockReset()
     mocks.createMock.mockReturnValueOnce(first.promise).mockResolvedValueOnce(secondResult)
 
-    const firstCreate = projection.createTerminal(terminalBase(), { startupShellCommand: "bat '/repo/a.ts'\r" })
+    const firstCreate = projection.createTerminal(terminalBase(), { startupShellCommand: "ls '/repo/a.ts'\r" })
     await vi.waitFor(() => expect(mocks.createMock).toHaveBeenCalledTimes(1))
 
-    const secondCreate = projection.createTerminal(terminalBase(), { startupShellCommand: "bat '/repo/b.ts'\r" })
+    const secondCreate = projection.createTerminal(terminalBase(), { startupShellCommand: "ls '/repo/b.ts'\r" })
     await Promise.resolve()
     expect(mocks.createMock).toHaveBeenCalledTimes(1)
 
@@ -701,7 +701,7 @@ describe('TerminalSessionProjection create flow', () => {
     expect(mocks.createMock).toHaveBeenLastCalledWith({
       target: terminalBase().target,
       kind: 'additional',
-      startupShellCommand: "bat '/repo/b.ts'\r",
+      startupShellCommand: "ls '/repo/b.ts'\r",
     })
   })
 

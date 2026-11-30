@@ -152,6 +152,25 @@ describe('useKeyboard', () => {
     expect(onExitSettings).toHaveBeenCalledTimes(1)
   })
 
+  test('leaves Escape to the focused surface when it declares a local shortcut', async () => {
+    await renderHookHost({})
+    const localKeydown = vi.fn(() => document.activeElement)
+    const view = renderInJsdom(
+      <section aria-label="Preview" aria-keyshortcuts="Escape" onKeydown={localKeydown}>
+        <button type="button">Close preview</button>
+      </section>,
+    )
+    const button = view.getByRole('button', { name: 'Close preview' })
+    button.focus()
+
+    await flushTestUpdates(() =>
+      button.dispatchEvent(keyboardEventForTest('keydown', { key: 'Escape', bubbles: true, cancelable: true })),
+    )
+
+    expect(localKeydown).toHaveReturnedWith(button)
+    expect(document.activeElement).toBe(button)
+  })
+
   test('workspace pane tab shortcuts move through currently opened workspace pane tabs', async () => {
     seedTabbedWorktreeRepoForTest('status')
     const selectTerminal = vi.fn()

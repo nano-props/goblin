@@ -44,7 +44,6 @@ export function readRuntimeExternalAppSettings(data: ExternalAppsSnapshot | unde
     terminalAppAvailability: data?.terminal.appAvailability ?? {
       ghostty: false,
       terminal: false,
-      windowsTerminal: false,
     },
     editorAvailable: data?.editor.available ?? false,
     editorAppAvailability: data?.editor.appAvailability ?? { vscode: false },

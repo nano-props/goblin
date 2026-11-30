@@ -733,7 +733,7 @@ function defaultExternalAppsSnapshot() {
   return {
     terminal: {
       available: false,
-      appAvailability: { ghostty: false, terminal: false, windowsTerminal: false },
+      appAvailability: { ghostty: false, terminal: false },
       detectedAt: 0,
     },
     editor: {

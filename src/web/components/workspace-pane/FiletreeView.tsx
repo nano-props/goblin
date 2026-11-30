@@ -7,7 +7,7 @@ import type { FunctionalComponent } from 'vue'
 import type { WorkspaceFilesystemNode } from '#/shared/api-types.ts'
 import { EmptyState } from '#/web/components/EmptyState.tsx'
 import { Button } from '#/web/components/ui/button.tsx'
-import { focusRingInset } from '#/web/components/ui/focus.ts'
+import { focusRingVisibleInset } from '#/web/components/ui/focus.ts'
 import { ScrollArea } from '#/web/components/ui/scroll-area.tsx'
 import { FiletreeTreeRow } from '#/web/components/workspace-pane/FiletreeTreeRow.tsx'
 import { buildFiletreeCollection } from '#/web/components/workspace-pane/filetree-collection.ts'
@@ -29,10 +29,8 @@ export interface FiletreeViewProps {
   readonly isInitialLoading: boolean
   readonly isReading: boolean
   readonly loadingKeys?: ReadonlySet<string>
-  readonly openingFileKeys?: ReadonlySet<string>
   readonly error: string | null
   readonly onSelect?: (node: WorkspaceFilesystemNode) => void
-  readonly onActivate?: (node: WorkspaceFilesystemNode) => void
   readonly onOpenFile?: (node: WorkspaceFilesystemNode) => void
   readonly onDownloadFile?: (node: WorkspaceFilesystemNode) => void
   readonly onRequestTrashFile?: (node: WorkspaceFilesystemNode) => void
@@ -63,10 +61,8 @@ export const FiletreeView = defineComponent<FiletreeViewProps>({
     'isInitialLoading',
     'isReading',
     'loadingKeys',
-    'openingFileKeys',
     'error',
     'onSelect',
-    'onActivate',
     'onOpenFile',
     'onDownloadFile',
     'onRequestTrashFile',
@@ -128,9 +124,9 @@ export const FiletreeView = defineComponent<FiletreeViewProps>({
     }
 
     function openFile(node: WorkspaceFilesystemNode): void {
-      if (node.kind !== 'file') return
-      props.onOpenFile?.(node)
-      props.onActivate?.(node)
+      if (node.kind !== 'file' || !props.onOpenFile) return
+      selectNode(node)
+      props.onOpenFile(node)
     }
 
     function handleScroll(event: Event): void {
@@ -200,7 +196,6 @@ export const FiletreeView = defineComponent<FiletreeViewProps>({
       const selectedIndex = selectedKey ? currentCollection.rows.findIndex((row) => row.id === selectedKey) : -1
       const tabbableIndex = selectedIndex >= 0 ? selectedIndex : 0
       const loadingKeys = props.loadingKeys ?? EMPTY_KEY_SET
-      const openingFileKeys = props.openingFileKeys ?? EMPTY_KEY_SET
 
       if (props.error && !props.tree) {
         return (
@@ -247,7 +242,7 @@ export const FiletreeView = defineComponent<FiletreeViewProps>({
             class="min-h-0 flex-1"
             scrollbarMode="compact"
             viewportRef={scrollViewportRef}
-            viewportClass={focusRingInset}
+            viewportClass={`outline-none ${focusRingVisibleInset}`}
             viewportOnScroll={handleScroll}
           >
             <div
@@ -272,13 +267,11 @@ export const FiletreeView = defineComponent<FiletreeViewProps>({
                     isSelected={props.selectedKeys.has(row.id)}
                     isTabbable={virtualRow.index === tabbableIndex}
                     isLoading={loadingKeys.has(row.id)}
-                    isOpeningFile={openingFileKeys.has(row.id)}
                     virtualStart={virtualRow.start}
                     onKeydown={handleRowKeydown}
                     onRowClick={pressRow}
                     onToggleDirectory={props.onDirectoryRowToggle}
-                    onSelect={selectNode}
-                    onOpenFile={props.onOpenFile || props.onActivate ? openFile : undefined}
+                    onOpenFile={props.onOpenFile ? openFile : undefined}
                     onDownloadFile={props.onDownloadFile}
                     onRequestTrashFile={props.onRequestTrashFile}
                   />

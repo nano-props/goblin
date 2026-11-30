@@ -42,7 +42,7 @@ const appDataClientMocks = vi.hoisted(() => ({
   refreshExternalAppsSnapshot: vi.fn(async () => ({
     terminal: {
       available: false,
-      appAvailability: { ghostty: false, terminal: false, windowsTerminal: false },
+      appAvailability: { ghostty: false, terminal: false },
       detectedAt: 0,
     },
     editor: {
@@ -114,7 +114,7 @@ describe('settings actions', () => {
     appDataClientMocks.refreshExternalAppsSnapshot.mockResolvedValue({
       terminal: {
         available: false,
-        appAvailability: { ghostty: false, terminal: false, windowsTerminal: false },
+        appAvailability: { ghostty: false, terminal: false },
         detectedAt: 0,
       },
       editor: {

@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest'
-import { getRemoteTreeWalk, remoteCommandExists, resolveRemoteWorktree } from '#/system/ssh/git/worktrees.ts'
+import { getRemoteTreeWalk, resolveRemoteWorktree } from '#/system/ssh/git/worktrees.ts'
 import type { RemoteCommandRunner } from '#/system/ssh/commands.ts'
 import type { WorktreeInfo } from '#/shared/git-types.ts'
 import type { RemoteCommandResult } from '#/system/ssh/commands.ts'
@@ -99,54 +99,5 @@ describe('remote git filesystem', () => {
     await expect(resolveRemoteWorktree(TARGET, '/srv/repo-feature', { run: run })).rejects.toThrow('ssh unavailable')
 
     expect(run).toHaveBeenCalledWith({ type: 'gitWorktreeList', path: '/srv/repo' }, TARGET, { signal: undefined })
-  })
-
-  test.each([
-    ['canonical path', '/srv/repo-feature'],
-    ['POSIX-normalized path', '/srv/repo-feature/'],
-  ] as const)('checks a command only after resolving a known remote worktree from its %s', async (_label, path) => {
-    const knownWorktrees: WorktreeInfo[] = [
-      { path: '/srv/repo-feature', branch: 'feature/test', isBare: false, isPrimary: false },
-    ]
-    const run = vi.fn<RemoteCommandRunner>(async (command: { type: string }) => {
-      if (command.type === 'commandExists') return okRemoteResult('')
-      return failRemoteResult('unexpected')
-    })
-
-    const result = await remoteCommandExists(TARGET, path, 'bat', {
-      run: run,
-      knownWorktrees,
-    })
-
-    expect(result).toBe(true)
-    expect(run).toHaveBeenCalledWith({ type: 'commandExists', path: '/srv/repo-feature', commandName: 'bat' }, TARGET, {
-      signal: undefined,
-    })
-    expect(run).not.toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'gitWorktreeList' }),
-      expect.anything(),
-      expect.anything(),
-    )
-  })
-
-  test('returns false for unsafe command names without touching the remote', async () => {
-    const run = vi.fn<RemoteCommandRunner>()
-
-    const result = await remoteCommandExists(TARGET, '/srv/repo-feature', 'bat; whoami', { run: run })
-
-    expect(result).toBe(false)
-    expect(run).not.toHaveBeenCalled()
-  })
-
-  test('returns false for unknown worktrees', async () => {
-    const run = vi.fn<RemoteCommandRunner>()
-
-    const result = await remoteCommandExists(TARGET, '/srv/missing', 'bat', {
-      run: run,
-      knownWorktrees: [{ path: '/srv/repo-feature', branch: 'feature/test', isBare: false, isPrimary: false }],
-    })
-
-    expect(result).toBe(false)
-    expect(run).not.toHaveBeenCalled()
   })
 })

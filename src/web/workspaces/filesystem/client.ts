@@ -1,24 +1,24 @@
 // Client boundary for workspace-root and Git-worktree filesystem operations.
 //
 // This module is the only path the UI uses to talk to the server about
-// filesystem tree, viewer, and trash operations. It forwards one explicit
+// filesystem tree, preview, and trash operations. It forwards one explicit
 // execution target and never touches state, caching, retry logic, or hooks.
 //
 // Anti-coupling rules (enforced by review):
 //   - Do not import a workspace store, terminal hook, or settings client.
 //   - Do not subscribe to invalidation events from here.
-//   - Do not convert failures to empty trees or default viewers here:
+//   - Do not convert failures to empty results here:
 //     callers own loading/error display, while server success means the
 //     result is authoritative for the requested worktree.
 
 import { postServerCommandJson, postServerJson } from '#/web/lib/server-fetch.ts'
-import type { WorkspaceFileViewerResult, WorkspaceFilesystemTreeResult } from '#/shared/api-types.ts'
+import type { WorkspaceFilePreview, WorkspaceFilesystemTreeResult } from '#/shared/api-types.ts'
 import type { ExecResult } from '#/shared/git-types.ts'
 import type { WorkspacePaneFilesystemExecutionTarget } from '#/shared/workspace-runtime.ts'
 import { decodeWith, ExecResultResponseSchema } from '#/shared/http-response-schema.ts'
 import {
   WorkspaceFilesystemTreeResponseSchema,
-  WorkspaceFileViewerResponseSchema,
+  WorkspaceFilePreviewResponseSchema,
 } from '#/shared/workspace-http-response-schema.ts'
 
 export interface GetWorkspaceFilesystemTreeOptions {
@@ -51,11 +51,17 @@ export async function trashWorkspaceFile(
   })
 }
 
-export async function getWorkspaceFileViewer(
+export async function getWorkspaceFilePreview(
   target: WorkspacePaneFilesystemExecutionTarget,
-  options: { readonly signal?: AbortSignal },
-): Promise<WorkspaceFileViewerResult> {
-  return postServerJson('/api/workspace/file-viewer', { target }, decodeWith(WorkspaceFileViewerResponseSchema), {
-    signal: options.signal,
-  })
+  path: string,
+  signal: AbortSignal,
+): Promise<WorkspaceFilePreview> {
+  return postServerJson(
+    '/api/workspace/file-preview',
+    { target, path },
+    decodeWith(WorkspaceFilePreviewResponseSchema),
+    {
+      signal,
+    },
+  )
 }
