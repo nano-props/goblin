@@ -597,65 +597,51 @@ export class TerminalPtyBinding<TSession extends TerminalPtySessionState> {
     const generation = state.generation
     const render = state.render
     state.processName = initialProcessName
-    let lastBroadcastTitle: string | null = render.title
-    let lastProcessName = initialProcessName
+    let titleSinceForegroundSample = false
+    const emitTitle = () => {
+      this.events.emitTitle(session, {
+        terminalRuntimeSessionId: session.id,
+        terminalRuntimeGeneration: generation,
+        processName: state.processName,
+        canonicalTitle: render.title,
+      })
+    }
+    const applyForegroundSample = (processName: string, hasTitleUpdate: boolean): boolean => {
+      const returnedToShell = !isShellProcessName(state.processName) && isShellProcessName(processName)
+      state.processName = processName
+      const shouldKeepTitle = titleSinceForegroundSample || hasTitleUpdate
+      titleSinceForegroundSample = false
+      if (!returnedToShell || shouldKeepTitle || render.title === null) return false
+      applyTerminalTitle(render, null)
+      return true
+    }
     const claim = events.claim({
-      onData: ({ data, processName: processNameAfterData }) => {
+      onData: ({ data, processName, foregroundSampled }) => {
         if (!this.isCurrentBinding(session, generation, handle)) return
         try {
-          const titleBeforeData = render.title
-          const processNameBeforeData = lastProcessName
-
           const output = appendOutput(render, data)
-
-          lastProcessName = processNameAfterData
-          state.processName = processNameAfterData
-          let eventCanonicalTitle = titleBeforeData
           const hasTitleUpdate = output.controlEvents.some((event) => event.type === 'title')
-
-          // Stale title detection: when a child process exits without
-          // setting a new title-OSC, the tab would keep showing the
-          // child's title. Detect the non-shell -> shell process name
-          // transition with no title update in the chunk and clear it before
-          // any bell in the same chunk is emitted.
-          if (
-            titleBeforeData !== null &&
-            !hasTitleUpdate &&
-            render.title === titleBeforeData &&
-            !isShellProcessName(processNameBeforeData) &&
-            isShellProcessName(processNameAfterData)
-          ) {
-            applyTerminalTitle(render, null)
-            eventCanonicalTitle = null
-            if (lastBroadcastTitle !== null) {
-              lastBroadcastTitle = null
-              this.events.emitTitle(session, {
-                terminalRuntimeSessionId: session.id,
-                terminalRuntimeGeneration: generation,
-                canonicalTitle: null,
-              })
-            }
+          if (foregroundSampled) {
+            if (applyForegroundSample(processName, hasTitleUpdate)) emitTitle()
+          } else {
+            state.processName = processName
+            // A title received after the last sample may belong to the returning shell.
+            titleSinceForegroundSample ||= hasTitleUpdate
           }
 
           for (const event of output.controlEvents) {
             if (event.type === 'title') {
-              applyTerminalTitle(render, event.title)
-              eventCanonicalTitle = event.title
-              if (eventCanonicalTitle !== lastBroadcastTitle) {
-                lastBroadcastTitle = eventCanonicalTitle
-                this.events.emitTitle(session, {
-                  terminalRuntimeSessionId: session.id,
-                  terminalRuntimeGeneration: generation,
-                  canonicalTitle: eventCanonicalTitle,
-                })
+              if (event.title !== render.title) {
+                applyTerminalTitle(render, event.title)
+                emitTitle()
               }
               continue
             }
             this.events.emitBell(session, {
               terminalRuntimeSessionId: session.id,
               terminalRuntimeGeneration: generation,
-              processName: processNameAfterData,
-              canonicalTitle: eventCanonicalTitle,
+              processName,
+              canonicalTitle: render.title,
             })
           }
           this.events.emitOutput(session, {
@@ -663,10 +649,20 @@ export class TerminalPtyBinding<TSession extends TerminalPtySessionState> {
             terminalRuntimeGeneration: generation,
             data,
             seq: output.seq,
-            processName: processNameAfterData,
+            processName,
           })
         } catch (error) {
           this.failBindingObserver(session, state, error, 'data')
+        }
+      },
+      onProcessName: (processName) => {
+        if (!this.isCurrentBinding(session, generation, handle)) return
+        try {
+          const processNameChanged = processName !== state.processName
+          const titleCleared = applyForegroundSample(processName, false)
+          if (processNameChanged || titleCleared) emitTitle()
+        } catch (error) {
+          this.failBindingObserver(session, state, error, 'process-name')
         }
       },
       onExit: () => {
@@ -725,7 +721,7 @@ export class TerminalPtyBinding<TSession extends TerminalPtySessionState> {
     session: TSession,
     state: TerminalPtyBoundState,
     error: unknown,
-    eventKind: 'data' | 'exit-confirmation',
+    eventKind: 'data' | 'process-name' | 'exit-confirmation',
   ): void {
     if (!this.events.isSessionLive(session) || terminalPtyBoundState(session) !== state) return
     ptyLifecycleLogger.error(

@@ -5,16 +5,17 @@ import { resolveLocalShell } from '#/server/terminal/terminal-local-shell.ts'
 import { spawnTerminalPtyRuntime } from '#/server/terminal/terminal-pty-runtime.ts'
 import type { SpawnTerminalPtyRuntimeInput } from '#/server/terminal/terminal-pty-runtime.ts'
 import { advanceTimersAndFlush, useFakeTimers } from '#/test-utils/timers.ts'
+import { readTerminalProcessName } from '#/system/terminal-process-name.ts'
 import type * as NodeOsModule from 'node:os'
 
 vi.mock('node:os', async (importOriginal) => ({
   ...(await importOriginal<typeof NodeOsModule>()),
   userInfo: vi.fn(),
 }))
-vi.mock('#/system/terminal-process-name.ts', () => ({ readTerminalProcessName: () => 'zsh' }))
+vi.mock('#/system/terminal-process-name.ts', () => ({ readTerminalProcessName: vi.fn() }))
 const spawn = vi.fn()
 const input: SpawnTerminalPtyRuntimeInput = { command: '/bin/zsh', cwd: '/repo', cols: 80, rows: 24 }
-const observer = { onData: vi.fn(), onExit: vi.fn() }
+const observer = { onData: vi.fn(), onProcessName: vi.fn(), onExit: vi.fn() }
 let callbacks: { data(terminal: unknown, bytes: Uint8Array): void; exit(): void }
 let resolveExit: (code: number) => void
 let terminal: {
@@ -27,6 +28,7 @@ const kill = vi.fn<() => void>()
 
 beforeEach(() => {
   vi.stubGlobal('Bun', { spawn })
+  vi.mocked(readTerminalProcessName).mockReturnValue('zsh')
   terminal = { closed: false, write: vi.fn(), resize: vi.fn(), close: vi.fn() }
   terminal.close.mockImplementation(() => {
     terminal.closed = true
@@ -71,12 +73,71 @@ describe('Bun PTY adapter', () => {
     await Promise.resolve()
     expect(observer.onExit).not.toHaveBeenCalled()
     callbacks.data(terminal, bytes.subarray(2))
-    expect(observer.onData).toHaveBeenCalledWith('中文', 'zsh')
+    expect(observer.onData).toHaveBeenCalledWith('中文', 'zsh', true)
     callbacks.exit()
     expect(terminal.close).toHaveBeenCalledOnce()
     expect(observer.onExit).toHaveBeenCalledOnce()
     callbacks.exit()
     expect(observer.onExit).toHaveBeenCalledOnce()
+  })
+  test.each([
+    { foreground: 'zsh', expectedSamples: [['zsh']] },
+    { foreground: 'node', expectedSamples: [['node']] },
+    { foreground: null, expectedSamples: [] },
+  ])(
+    'rechecks a cached foreground name once at the end of the sampling window ($foreground)',
+    async ({ foreground, expectedSamples }) => {
+      vi.mocked(readTerminalProcessName).mockReturnValue('node')
+      spawnTerminalPtyRuntime(input, observer)
+      const encoder = new TextEncoder()
+      callbacks.data(terminal, encoder.encode('command output'))
+      await advanceTimersAndFlush(8)
+      vi.mocked(readTerminalProcessName).mockReturnValueOnce(foreground)
+      callbacks.data(terminal, encoder.encode('prompt'))
+      callbacks.data(terminal, encoder.encode(' '))
+      expect(observer.onData).toHaveBeenLastCalledWith(' ', 'node', false)
+      await advanceTimersAndFlush(241)
+      expect(observer.onProcessName).not.toHaveBeenCalled()
+      await advanceTimersAndFlush(1)
+      expect(observer.onProcessName.mock.calls).toEqual(expectedSamples)
+      expect(readTerminalProcessName).toHaveBeenCalledTimes(2)
+      expect(vi.getTimerCount()).toBe(0)
+      expect(observer.onData).toHaveBeenCalledTimes(3)
+    },
+  )
+
+  test('cancels the foreground recheck when data ownership ends', async () => {
+    vi.mocked(readTerminalProcessName).mockReturnValue('node')
+    const result = spawnTerminalPtyRuntime(input, observer)
+    if (!result.ok) throw new Error(result.message)
+    const bytes = new TextEncoder().encode('output')
+    callbacks.data(terminal, bytes)
+    callbacks.data(terminal, bytes)
+    result.events.disposeData()
+    expect(vi.getTimerCount()).toBe(0)
+    vi.mocked(readTerminalProcessName).mockReturnValue('zsh')
+    await advanceTimersAndFlush(250)
+    expect(observer.onProcessName).not.toHaveBeenCalled()
+  })
+
+  test('a foreground read failure on live output preserves the last observed process', async () => {
+    vi.mocked(readTerminalProcessName).mockReturnValue('node')
+    const result = spawnTerminalPtyRuntime(input, observer)
+    if (!result.ok) throw new Error(result.message)
+    const encoder = new TextEncoder()
+    callbacks.data(terminal, encoder.encode('command output'))
+    await advanceTimersAndFlush(250)
+
+    vi.mocked(readTerminalProcessName).mockReturnValueOnce(null)
+    callbacks.data(terminal, encoder.encode('more output'))
+
+    expect(observer.onData).toHaveBeenLastCalledWith('more output', 'node', false)
+    expect(result.runtime.processName()).toBe('node')
+    expect(observer.onProcessName).not.toHaveBeenCalled()
+
+    vi.mocked(readTerminalProcessName).mockReturnValue('zsh')
+    await advanceTimersAndFlush(250)
+    expect(observer.onProcessName).toHaveBeenCalledExactlyOnceWith('zsh')
   })
   test('bounds output draining after shell exit even when the slave remains open', async () => {
     const result = spawnTerminalPtyRuntime(input, observer)

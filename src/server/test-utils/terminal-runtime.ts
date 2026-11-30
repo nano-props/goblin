@@ -1,3 +1,4 @@
+import type { TerminalPtyRuntimeEventObserver } from '#/server/terminal/terminal-pty-runtime.ts'
 import { afterEach, beforeEach, expect, vi } from 'vitest'
 import { workspaceIdForTest } from '#/test-utils/workspace-id.ts'
 import { acquireWorkspaceRuntime, clearWorkspaceRuntimesForUser } from '#/server/workspaces/runtime/authority.ts'
@@ -165,60 +166,60 @@ export const mockPtys: Array<{
   write: ReturnType<typeof vi.fn>
   resize: ReturnType<typeof vi.fn>
   kill: ReturnType<typeof vi.fn>
-  emitData: (data: string) => void
+  emitData: (data: string, foregroundSampled?: boolean) => void
+  emitProcessName: (processName: string) => void
   emitExit: () => void
   setProcessName: (processName: string) => void
 }> = []
 let mockDataToEmitOnRegistration: string | null = null
 
 vi.mock('#/server/terminal/terminal-pty-runtime.ts', () => ({
-  spawnTerminalPtyRuntime: vi.fn(
-    (_input: unknown, observer: { onData(data: string, processName: string): void; onExit(): void }) => {
-      let dataOwned = true
-      let exitOwned = true
-      let processName = 'zsh'
-      const pty = {
-        write: vi.fn(),
-        resize: vi.fn(),
-        kill: vi.fn(() => {
-          queueMicrotask(() => pty.emitExit())
-        }),
-        emitData: (data: string) => {
-          if (dataOwned) observer.onData(data, processName)
-        },
-        emitExit: () => {
-          if (exitOwned) observer.onExit()
-        },
-        setProcessName: (next: string) => {
-          processName = next
-        },
-        get process() {
-          return processName
-        },
-      }
-      mockPtys.push(pty)
+  spawnTerminalPtyRuntime: vi.fn((_input: unknown, observer: TerminalPtyRuntimeEventObserver) => {
+    let dataOwned = true
+    let exitOwned = true
+    let processName = 'zsh'
+    const pty = {
+      write: vi.fn(),
+      resize: vi.fn(),
+      kill: vi.fn(() => {
+        queueMicrotask(() => pty.emitExit())
+      }),
+      emitData: (data: string, foregroundSampled = true) => {
+        if (dataOwned) observer.onData(data, processName, foregroundSampled)
+      },
+      emitProcessName: (next: string) => {
+        processName = next
+        if (dataOwned) observer.onProcessName(next)
+      },
+      emitExit: () => {
+        if (exitOwned) observer.onExit()
+      },
+      setProcessName: (next: string) => {
+        processName = next
+      },
+    }
+    mockPtys.push(pty)
 
-      if (mockDataToEmitOnRegistration !== null) {
-        const data = mockDataToEmitOnRegistration
-        mockDataToEmitOnRegistration = null
-        pty.emitData(data)
-      }
+    if (mockDataToEmitOnRegistration !== null) {
+      const data = mockDataToEmitOnRegistration
+      mockDataToEmitOnRegistration = null
+      pty.emitData(data)
+    }
 
-      return {
-        ok: true,
-        runtime: { write: pty.write, resize: pty.resize, kill: pty.kill, processName: () => processName },
-        events: {
-          disposeData: () => {
-            dataOwned = false
-          },
-          dispose: () => {
-            dataOwned = false
-            exitOwned = false
-          },
+    return {
+      ok: true,
+      runtime: { write: pty.write, resize: pty.resize, kill: pty.kill, processName: () => processName },
+      events: {
+        disposeData: () => {
+          dataOwned = false
         },
-      }
-    },
-  ),
+        dispose: () => {
+          dataOwned = false
+          exitOwned = false
+        },
+      },
+    }
+  }),
 }))
 
 interface RuntimeHandle {

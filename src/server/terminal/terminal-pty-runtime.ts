@@ -1,9 +1,11 @@
 import path from 'node:path'
 import { resolveLocalShell, resolveLocalShellWithStartupShellCommand } from '#/server/terminal/terminal-local-shell.ts'
 import { readTerminalProcessName } from '#/system/terminal-process-name.ts'
+import { isShellProcessName } from '#/shared/terminal-process-name.ts'
 
 // Bound trailing-output delivery when descendants keep the PTY slave open.
 const EXIT_DRAIN_TIMEOUT_MS = 200
+const FOREGROUND_SAMPLE_INTERVAL_MS = 250
 
 export interface TerminalPtyRuntime {
   write(data: string): void
@@ -13,7 +15,8 @@ export interface TerminalPtyRuntime {
 }
 
 export interface TerminalPtyRuntimeEventObserver {
-  onData(data: string, processName: string): void
+  onData(data: string, processName: string, foregroundSampled: boolean): void
+  onProcessName(processName: string): void
   onExit(): void
 }
 
@@ -48,12 +51,18 @@ export function spawnTerminalPtyRuntime(
   let terminalEnded = false
   let exitDelivered = false
   let drainTimer: NodeJS.Timeout | undefined
+  let foregroundTimer: NodeJS.Timeout | undefined
   const decoder = new TextDecoder()
+  const cancelForegroundRecheck = () => {
+    clearTimeout(foregroundTimer)
+    foregroundTimer = undefined
+  }
   const disposeData = () => {
     dataOwned = false
+    cancelForegroundRecheck()
   }
   const dispose = () => {
-    dataOwned = false
+    disposeData()
     exitOwned = false
   }
   try {
@@ -65,17 +74,37 @@ export function spawnTerminalPtyRuntime(
       ? resolveLocalShellWithStartupShellCommand(input.startupShellCommand)
       : resolveLocalShell(input)
     const launchName = path.basename(shell.command) || 'terminal'
-    let label = launchName
-    let lastLabelRead = -Infinity
-    const processName = () => {
-      // Foreground names are presentation only. Bound OS queries during large
-      // output bursts, especially macOS where ps supplies this information.
-      const now = performance.now()
-      if (child && now - lastLabelRead >= 250) {
-        lastLabelRead = now
-        label = readTerminalProcessName(child.pid, launchName)
+    let foregroundName: string | null = null
+    let lastSampleAttempt = -Infinity
+    const sampleForeground = (): string | null => {
+      if (!child) return null
+      cancelForegroundRecheck()
+      lastSampleAttempt = performance.now()
+      const sampledName = readTerminalProcessName(child.pid)
+      if (sampledName !== null) foregroundName = sampledName
+      return sampledName
+    }
+    const deliverData = (data: string) => {
+      if (!dataOwned || !data) return
+      const sampleDue = performance.now() - lastSampleAttempt >= FOREGROUND_SAMPLE_INTERVAL_MS
+      const sampledName = sampleDue ? sampleForeground() : null
+      // A prompt can arrive while the foreground label is cached and then go quiet.
+      // Give that output one chance to observe the return to the shell.
+      if (
+        sampledName === null &&
+        foregroundName !== null &&
+        !isShellProcessName(foregroundName) &&
+        !foregroundTimer &&
+        !terminalEnded &&
+        !processExited
+      ) {
+        const remaining = FOREGROUND_SAMPLE_INTERVAL_MS - (performance.now() - lastSampleAttempt)
+        foregroundTimer = setTimeout(() => {
+          const nextName = sampleForeground()
+          if (nextName !== null) observer.onProcessName(nextName)
+        }, Math.ceil(remaining))
       }
-      return label
+      observer.onData(data, foregroundName ?? launchName, sampledName !== null)
     }
     const finish = () => {
       if (!processExited || !terminalEnded || exitDelivered) return
@@ -91,8 +120,8 @@ export function spawnTerminalPtyRuntime(
     const endOutput = () => {
       if (terminalEnded) return
       terminalEnded = true
-      const data = decoder.decode()
-      if (dataOwned && data) observer.onData(data, processName())
+      cancelForegroundRecheck()
+      deliverData(decoder.decode())
       finish()
     }
     child = Bun.spawn([shell.command, ...shell.args], {
@@ -104,8 +133,7 @@ export function spawnTerminalPtyRuntime(
         rows: input.rows,
         data(_terminal, bytes) {
           if (terminalEnded) return
-          const data = decoder.decode(bytes, { stream: true })
-          if (dataOwned && data) observer.onData(data, processName())
+          deliverData(decoder.decode(bytes, { stream: true }))
         },
         exit: endOutput,
       },
@@ -117,6 +145,7 @@ export function spawnTerminalPtyRuntime(
     // background descendants may retain the slave indefinitely after shell exit.
     void processHandle.exited.then(() => {
       processExited = true
+      cancelForegroundRecheck()
       if (terminalEnded) finish()
       else drainTimer = setTimeout(endOutput, EXIT_DRAIN_TIMEOUT_MS)
     })
@@ -144,7 +173,7 @@ export function spawnTerminalPtyRuntime(
             endOutput()
           }
         },
-        processName,
+        processName: () => foregroundName ?? launchName,
       },
       events: { disposeData, dispose },
     }

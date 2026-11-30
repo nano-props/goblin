@@ -141,7 +141,7 @@ describe('WorkerBackedPtySupervisor PTY operations', () => {
     if (!spawned.ok) throw new Error(spawned.message)
     const handle = spawned.handle
     const onExit = vi.fn()
-    spawned.events.claim({ onData: vi.fn(), onExit }).activate()
+    spawned.events.claim({ onData: vi.fn(), onProcessName: vi.fn(), onExit }).activate()
 
     const resize = supervisor.resize(handle, 100, 30)
     await vi.advanceTimersByTimeAsync(25)

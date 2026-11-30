@@ -250,6 +250,7 @@ describe('TerminalSessionProjection events', () => {
     projection.handleServerTitle({
       ...contradictoryIdentity,
       workspaceId: REPO_ROOT,
+      processName: 'zsh',
       canonicalTitle: 'must not be routed',
     })
     projection.handleExit({
@@ -399,6 +400,7 @@ describe('TerminalSessionProjection events', () => {
       terminalRuntimeGeneration: 1,
       terminalSessionId: 'term-unroutedunroutedroute',
       workspaceId: REPO_ROOT,
+      processName: 'zsh',
       canonicalTitle: 'new title',
     })
     expect(handleServerTitleSpy).not.toHaveBeenCalled()
@@ -420,9 +422,10 @@ describe('TerminalSessionProjection events', () => {
       terminalRuntimeGeneration: 1,
       terminalSessionId: 'term-111111111111111111111',
       workspaceId: REPO_ROOT,
+      processName: 'zsh',
       canonicalTitle: 'new title',
     })
-    expect(handleServerTitleSpy).toHaveBeenCalledWith('new title')
+    expect(handleServerTitleSpy).toHaveBeenCalledWith('new title', 'zsh')
   })
 
   test('ignores stale title changes for an old terminalRuntimeSessionId on the same terminalSessionId', () => {
@@ -442,6 +445,7 @@ describe('TerminalSessionProjection events', () => {
       terminalRuntimeGeneration: 1,
       terminalSessionId: 'term-111111111111111111111',
       workspaceId: REPO_ROOT,
+      processName: 'zsh',
       canonicalTitle: 'stale title',
     })
     expect(handleServerTitleSpy).not.toHaveBeenCalled()
@@ -631,6 +635,7 @@ describe('TerminalSessionProjection events', () => {
       terminalRuntimeGeneration: 1,
       terminalSessionId,
       workspaceId: REPO_ROOT,
+      processName: 'zsh',
       canonicalTitle: 'updated title',
     })
 

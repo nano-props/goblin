@@ -130,7 +130,7 @@ describe('WorkerBackedPtySupervisor spawn admission', () => {
     const live = await liveSpawn
     if (!live.ok) throw new Error(live.message)
     const liveExit = vi.fn()
-    live.events.claim({ onData: vi.fn(), onExit: liveExit }).activate()
+    live.events.claim({ onData: vi.fn(), onProcessName: vi.fn(), onExit: liveExit }).activate()
 
     const firstPending = supervisor.spawn({ cwd: '/repo/first', cols: 100, rows: 30 })
     const secondPending = supervisor.spawn({ cwd: '/repo/second', cols: 120, rows: 40 })
@@ -282,7 +282,7 @@ describe('WorkerBackedPtySupervisor spawn admission', () => {
     const firstResult = await first
     if (!firstResult.ok) throw new Error(firstResult.message)
     const onExit = vi.fn()
-    firstResult.events.claim({ onData: vi.fn(), onExit }).activate()
+    firstResult.events.claim({ onData: vi.fn(), onProcessName: vi.fn(), onExit }).activate()
     workerA.sendCallbackError = new Error('IPC channel closed')
 
     await expect(supervisor.spawn({ cwd: '/repo/second', cols: 100, rows: 30 })).resolves.toEqual({

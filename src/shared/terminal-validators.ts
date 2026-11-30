@@ -295,6 +295,7 @@ const TerminalTitleEventSchema = v.strictObject({
   terminalRuntimeGeneration: TerminalBoundRuntimeGenerationSchema,
   terminalSessionId: v.string(),
   workspaceId: WorkspaceIdSchema,
+  processName: v.string(),
   canonicalTitle: v.nullable(v.string()),
 })
 const TerminalExitEventSchema = v.strictObject({

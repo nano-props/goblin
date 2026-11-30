@@ -11,10 +11,13 @@ export interface PtyHandle {
 export interface PtyDataEvent {
   data: string
   processName: string
+  /** A successful foreground read accompanied this output. */
+  foregroundSampled: boolean
 }
 
 export interface PtyEventObserver {
   onData(event: PtyDataEvent): void
+  onProcessName(processName: string): void
   onExit(code: number | null, signal: NodeJS.Signals | null): void
 }
 

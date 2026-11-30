@@ -410,7 +410,11 @@ describe('TerminalPtyBinding adoption boundary', () => {
       result: { ok: true },
     })
     expect(() =>
-      channel.sink.data({ data: 'x'.repeat(MAX_PENDING_TERMINAL_RENDER_BYTES + 1), processName: 'zsh' }),
+      channel.sink.data({
+        data: 'x'.repeat(MAX_PENDING_TERMINAL_RENDER_BYTES + 1),
+        processName: 'zsh',
+        foregroundSampled: true,
+      }),
     ).not.toThrow()
 
     expect(session).toMatchObject({
@@ -437,7 +441,7 @@ describe('TerminalPtyBinding adoption boundary', () => {
     await expect(binding.spawn(session, 80, 24, ACCEPT_BINDING_FOR_TEST)).resolves.toMatchObject({
       result: { ok: true },
     })
-    expect(() => channel.sink.data({ data: 'output', processName: 'zsh' })).not.toThrow()
+    expect(() => channel.sink.data({ data: 'output', processName: 'zsh', foregroundSampled: true })).not.toThrow()
 
     expect(session).toMatchObject({
       phase: 'error',
@@ -460,7 +464,7 @@ describe('TerminalPtyBinding adoption boundary', () => {
         },
       },
     )
-    channel.sink.data({ data: 'startup output', processName: 'zsh' })
+    channel.sink.data({ data: 'startup output', processName: 'zsh', foregroundSampled: true })
     const admission = { commit: vi.fn(), rollback: vi.fn() }
 
     await expect(binding.spawn(session, 80, 24, admission)).resolves.toMatchObject({

@@ -45,7 +45,7 @@ describe('createInProcessPtySupervisor', () => {
     const { events, fake } = await spawnFakeSupervisor()
     expect(fake.spawn).toHaveBeenCalledOnce()
     const publicExit = vi.fn()
-    const claim = events.claim({ onData: vi.fn(), onExit: publicExit })
+    const claim = events.claim({ onData: vi.fn(), onProcessName: vi.fn(), onExit: publicExit })
     claim.activate()
 
     fake.emitExit()
@@ -124,7 +124,7 @@ describe('createInProcessPtySupervisor', () => {
     const { events } = await spawnFakeSupervisor({ exitDuringSpawn: true })
     const exit = vi.fn()
 
-    const subscription = events.claim({ onData: vi.fn(), onExit: exit })
+    const subscription = events.claim({ onData: vi.fn(), onProcessName: vi.fn(), onExit: exit })
     subscription.activate()
 
     expect(exit).toHaveBeenCalledWith(null, null)
@@ -135,10 +135,10 @@ describe('createInProcessPtySupervisor', () => {
     const { events } = await spawnFakeSupervisor({ dataDuringSpawn: 'early output' })
     const data = vi.fn()
 
-    const subscription = events.claim({ onData: data, onExit: vi.fn() })
+    const subscription = events.claim({ onData: data, onProcessName: vi.fn(), onExit: vi.fn() })
     subscription.activate()
 
-    expect(data).toHaveBeenCalledWith({ data: 'early output', processName: 'zsh' })
+    expect(data).toHaveBeenCalledWith({ data: 'early output', processName: 'zsh', foregroundSampled: true })
     subscription.dispose()
   })
 
@@ -178,7 +178,7 @@ describe('createInProcessPtySupervisor', () => {
     const { events, fake, handle, supervisor } = await spawnFakeSupervisor()
     const onData = vi.fn()
     const onExit = vi.fn()
-    events.claim({ onData, onExit }).activate()
+    events.claim({ onData, onProcessName: vi.fn(), onExit }).activate()
     const exited = supervisor.waitForExit(handle)
 
     supervisor.shutdown()
@@ -222,7 +222,7 @@ function createFakeRuntime(options: { dataDuringSpawn?: string; exitDuringSpawn?
   }
   const spawn = vi.fn((_input, nextObserver: TerminalPtyRuntimeEventObserver) => {
     observer = nextObserver
-    if (options.dataDuringSpawn) nextObserver.onData(options.dataDuringSpawn, 'zsh')
+    if (options.dataDuringSpawn) nextObserver.onData(options.dataDuringSpawn, 'zsh', true)
     if (options.exitDuringSpawn) {
       nextObserver.onExit()
       dispose()
@@ -234,7 +234,7 @@ function createFakeRuntime(options: { dataDuringSpawn?: string; exitDuringSpawn?
     spawn,
     events,
     emitData(data) {
-      if (dataEnabled) observer?.onData(data, 'zsh')
+      if (dataEnabled) observer?.onData(data, 'zsh', true)
     },
     emitExit() {
       if (!exitEnabled) return

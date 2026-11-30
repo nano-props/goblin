@@ -10,6 +10,7 @@ describe('PTY event lease', () => {
     channel.sink.exit(0, null)
 
     const claim = channel.lease.claim({
+      onProcessName: vi.fn(),
       onData: ({ data, processName }) => delivered.push(`data:${processName}:${data}`),
       onExit: (code) => delivered.push(`exit:${code}`),
     })
@@ -23,7 +24,7 @@ describe('PTY event lease', () => {
   test('forwards live events after activation and discards after disposal', () => {
     const channel = createPtyEventChannel()
     const onData = vi.fn()
-    const claim = channel.lease.claim({ onData, onExit: vi.fn() })
+    const claim = channel.lease.claim({ onData, onProcessName: vi.fn(), onExit: vi.fn() })
     claim.activate()
 
     channel.sink.data(ptyData('live'))
@@ -40,6 +41,7 @@ describe('PTY event lease', () => {
     channel.sink.data(ptyData('first'))
     channel.sink.data(ptyData('second'))
     const claim = channel.lease.claim({
+      onProcessName: vi.fn(),
       onData: ({ data }) => {
         delivered.push(data)
         if (data === 'first') channel.sink.data(ptyData('third'))
@@ -58,6 +60,7 @@ describe('PTY event lease', () => {
     channel.sink.data(ptyData('first'))
     channel.sink.exit(0, null)
     const claim = channel.lease.claim({
+      onProcessName: vi.fn(),
       onData: () => {
         throw new Error('observer failed')
       },
@@ -66,13 +69,16 @@ describe('PTY event lease', () => {
 
     expect(() => claim.activate()).toThrow('observer failed')
     expect(exit).not.toHaveBeenCalled()
-    expect(() => channel.lease.claim({ onData: vi.fn(), onExit: vi.fn() })).toThrow('PTY event lease is unavailable')
+    expect(() => channel.lease.claim({ onData: vi.fn(), onProcessName: vi.fn(), onExit: vi.fn() })).toThrow(
+      'PTY event lease is unavailable',
+    )
   })
 
   test('treats exit as terminal and ignores later source callbacks', () => {
     const channel = createPtyEventChannel()
     const delivered: string[] = []
     const claim = channel.lease.claim({
+      onProcessName: vi.fn(),
       onData: ({ data }) => delivered.push(`data:${data}`),
       onExit: () => delivered.push('exit'),
     })
@@ -90,7 +96,7 @@ describe('PTY event lease', () => {
     const channel = createPtyEventChannel(4)
     channel.sink.data(ptyData('12345'))
 
-    expect(() => channel.lease.claim({ onData: vi.fn(), onExit: vi.fn() })).toThrow(
+    expect(() => channel.lease.claim({ onData: vi.fn(), onProcessName: vi.fn(), onExit: vi.fn() })).toThrow(
       'PTY event buffer exceeded its ownership-transfer limit',
     )
   })
@@ -99,7 +105,7 @@ describe('PTY event lease', () => {
     const channel = createPtyEventChannel(2)
     channel.sink.data(ptyData('界'))
 
-    expect(() => channel.lease.claim({ onData: vi.fn(), onExit: vi.fn() })).toThrow(
+    expect(() => channel.lease.claim({ onData: vi.fn(), onProcessName: vi.fn(), onExit: vi.fn() })).toThrow(
       'PTY event buffer exceeded its ownership-transfer limit',
     )
   })
@@ -107,7 +113,7 @@ describe('PTY event lease', () => {
   test('does not apply the ownership-transfer limit to live output after activation', () => {
     const channel = createPtyEventChannel(4)
     const onData = vi.fn()
-    const claim = channel.lease.claim({ onData, onExit: vi.fn() })
+    const claim = channel.lease.claim({ onData, onProcessName: vi.fn(), onExit: vi.fn() })
     claim.activate()
 
     channel.sink.data(ptyData('12345'))
@@ -121,7 +127,7 @@ describe('PTY event lease', () => {
     channel.sink.data(ptyData('b'))
     channel.sink.data(ptyData('c'))
 
-    expect(() => channel.lease.claim({ onData: vi.fn(), onExit: vi.fn() })).toThrow(
+    expect(() => channel.lease.claim({ onData: vi.fn(), onProcessName: vi.fn(), onExit: vi.fn() })).toThrow(
       'PTY event buffer exceeded its ownership-transfer limit',
     )
   })
@@ -131,19 +137,21 @@ describe('PTY event lease', () => {
     channel.sink.data(ptyData(''))
     channel.sink.data(ptyData(''))
 
-    expect(() => channel.lease.claim({ onData: vi.fn(), onExit: vi.fn() })).toThrow(
+    expect(() => channel.lease.claim({ onData: vi.fn(), onProcessName: vi.fn(), onExit: vi.fn() })).toThrow(
       'PTY event buffer exceeded its ownership-transfer limit',
     )
   })
 
   test('allows exactly one owner to claim the event stream', () => {
     const channel = createPtyEventChannel()
-    channel.lease.claim({ onData: vi.fn(), onExit: vi.fn() })
+    channel.lease.claim({ onData: vi.fn(), onProcessName: vi.fn(), onExit: vi.fn() })
 
-    expect(() => channel.lease.claim({ onData: vi.fn(), onExit: vi.fn() })).toThrow('PTY event lease is unavailable')
+    expect(() => channel.lease.claim({ onData: vi.fn(), onProcessName: vi.fn(), onExit: vi.fn() })).toThrow(
+      'PTY event lease is unavailable',
+    )
   })
 })
 
 function ptyData(data: string, processName = 'zsh') {
-  return { data, processName }
+  return { data, processName, foregroundSampled: true }
 }

@@ -98,14 +98,11 @@ describe('WorkerBackedPtySupervisor events and worker lifecycle', () => {
     const spawnReq = worker.sent[0] as { type: string; requestId: string; ptySessionId: string }
     if (spawnReq?.type !== 'pty-spawn') throw new Error('expected pty-spawn')
     worker.emit('message', {
-      type: 'pty-process-name-changed',
-      ptySessionId: spawnReq.ptySessionId,
-      processName: 'login',
-    } satisfies PtyWorkerMessage)
-    worker.emit('message', {
       type: 'pty-data',
       ptySessionId: spawnReq.ptySessionId,
       data: 'startup',
+      processName: 'login',
+      foregroundSampled: true,
     } satisfies PtyWorkerMessage)
     worker.emit('message', {
       type: 'pty-spawn-result',
@@ -118,23 +115,28 @@ describe('WorkerBackedPtySupervisor events and worker lifecycle', () => {
     const result = await spawn
     if (!result.ok) throw new Error(result.message)
     const data = vi.fn()
-    const claim = result.events.claim({ onData: data, onExit: vi.fn() })
+    const onProcessName = vi.fn()
+    const claim = result.events.claim({ onData: data, onProcessName, onExit: vi.fn() })
 
     expect(data).not.toHaveBeenCalled()
     claim.activate()
-    expect(data).toHaveBeenCalledWith({ data: 'startup', processName: 'login' })
+    expect(data).toHaveBeenCalledWith({ data: 'startup', processName: 'login', foregroundSampled: true })
 
-    worker.emit('message', {
-      type: 'pty-process-name-changed',
-      ptySessionId: spawnReq.ptySessionId,
-      processName: 'python',
-    } satisfies PtyWorkerMessage)
     worker.emit('message', {
       type: 'pty-data',
       ptySessionId: spawnReq.ptySessionId,
       data: 'hello',
+      processName: 'python',
+      foregroundSampled: true,
     } satisfies PtyWorkerMessage)
-    expect(data).toHaveBeenLastCalledWith({ data: 'hello', processName: 'python' })
+    expect(data).toHaveBeenLastCalledWith({ data: 'hello', processName: 'python', foregroundSampled: true })
+    worker.emit('message', {
+      type: 'pty-process-name-sampled',
+      ptySessionId: spawnReq.ptySessionId,
+      processName: 'python',
+    } satisfies PtyWorkerMessage)
+    expect(onProcessName).toHaveBeenCalledExactlyOnceWith('python')
+    expect(data).toHaveBeenCalledTimes(2)
   })
 
   test('pty-exit reaches the spawn event owner and cleans up the session entry', async () => {
@@ -153,7 +155,7 @@ describe('WorkerBackedPtySupervisor events and worker lifecycle', () => {
     const result = await spawn
     if (!result.ok) throw new Error(result.message)
     const exit = vi.fn()
-    const claim = result.events.claim({ onData: vi.fn(), onExit: exit })
+    const claim = result.events.claim({ onData: vi.fn(), onProcessName: vi.fn(), onExit: exit })
     claim.activate()
 
     worker.emit('message', {
@@ -187,7 +189,7 @@ describe('WorkerBackedPtySupervisor events and worker lifecycle', () => {
     const result = await spawn
     if (!result.ok) throw new Error(result.message)
     const exit = vi.fn()
-    const claim = result.events.claim({ onData: vi.fn(), onExit: exit })
+    const claim = result.events.claim({ onData: vi.fn(), onProcessName: vi.fn(), onExit: exit })
     claim.activate()
 
     expect(exit).toHaveBeenCalledWith(7, null)
@@ -199,9 +201,11 @@ describe('WorkerBackedPtySupervisor events and worker lifecycle', () => {
     const spawnReq = worker.sent[0] as SpawnRequest
 
     worker.emit('message', {
-      type: 'pty-process-name-changed',
+      type: 'pty-data',
       ptySessionId: spawnReq.ptySessionId,
+      data: 'startup',
       processName: 'zsh',
+      foregroundSampled: true,
     } satisfies PtyWorkerMessage)
     worker.emit('message', {
       type: 'pty-spawn-result',
@@ -338,7 +342,7 @@ describe('WorkerBackedPtySupervisor events and worker lifecycle', () => {
     const first = await firstSpawn
     if (!first.ok) throw new Error(first.message)
     const exit = vi.fn()
-    const claim = first.events.claim({ onData: vi.fn(), onExit: exit })
+    const claim = first.events.claim({ onData: vi.fn(), onProcessName: vi.fn(), onExit: exit })
     claim.activate()
 
     const pendingSpawn = supervisor.spawn({ cwd: '/repo/second', cols: 100, rows: 30 })

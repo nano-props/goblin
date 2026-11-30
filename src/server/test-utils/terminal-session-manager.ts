@@ -108,7 +108,7 @@ export function createDeferredPtySupervisor(): DeferredPtySupervisor {
     },
     shutdown: vi.fn(),
     emitData(ptySessionId, data) {
-      ptyEventSinkById.get(ptySessionId)?.data({ data, processName: currentProcessName })
+      ptyEventSinkById.get(ptySessionId)?.data({ data, processName: currentProcessName, foregroundSampled: true })
     },
     emitExit(ptySessionId) {
       ptyEventSinkById.get(ptySessionId)?.exit(null, null)

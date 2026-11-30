@@ -5,10 +5,12 @@ const MAX_PENDING_EVENTS = 65_536
 
 type PtyEvent =
   | { kind: 'data'; event: PtyDataEvent; ownershipTransferBufferedBytes: number }
+  | { kind: 'process-name'; processName: string }
   | { kind: 'exit'; code: number | null; signal: NodeJS.Signals | null }
 
 export interface PtyEventSink {
   data(event: PtyDataEvent): void
+  processName(processName: string): void
   exit(code: number | null, signal: NodeJS.Signals | null): void
 }
 
@@ -61,6 +63,7 @@ export function createPtyEventChannel(
         const event = pending[index]!
         if (event.kind === 'data') pendingBytes -= event.ownershipTransferBufferedBytes
         if (event.kind === 'data') observer.onData(event.event)
+        else if (event.kind === 'process-name') observer.onProcessName(event.processName)
         else observer.onExit(event.code, event.signal)
       }
       pending.length = 0
@@ -106,6 +109,15 @@ export function createPtyEventChannel(
           }
         }
         pending.push({ kind: 'data', event, ownershipTransferBufferedBytes })
+        drain()
+      },
+      processName(processName): void {
+        if (disposed || ended || failure) return
+        if (!active && pending.length >= maxPendingEvents) {
+          fail()
+          return
+        }
+        pending.push({ kind: 'process-name', processName })
         drain()
       },
       exit(code, signal): void {

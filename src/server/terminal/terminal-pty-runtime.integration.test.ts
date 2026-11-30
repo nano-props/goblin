@@ -21,7 +21,7 @@ test('Bun worker preserves final output, geometry, Unicode and kill completion',
       })
       if (!result.ok) throw new Error(result.message)
       let output = ''
-      const claim = result.events.claim({ onData(event) { output += event.data }, onExit() {} })
+      const claim = result.events.claim({ onProcessName() {}, onData(event) { output += event.data }, onExit() {} })
       claim.activate()
       const resized = await supervisor.resize(result.handle, 101, 37)
       const written = await supervisor.write(result.handle, "stty size; printf '中文\\\\n'; exit\\n")
@@ -64,6 +64,7 @@ test('Bun worker runs the startup command before accepting interactive input', a
       let output = ''
       const started = Promise.withResolvers()
       const claim = result.events.claim({
+        onProcessName() {},
         onData(event) {
           output += event.data
           if (output.includes('startup-ready\\r\\n')) started.resolve()
@@ -109,6 +110,7 @@ test('Bun worker retires an exited shell while a background process still holds 
       if (!result.ok) throw new Error(result.message)
       let exitCount = 0
       const claim = result.events.claim({
+        onProcessName() {},
         onData(event) { output += event.data },
         onExit() { exitCount++ },
       })

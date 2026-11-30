@@ -96,15 +96,14 @@ export class PtyWorkerRuntime {
 
   private handleSpawn(requestId: string, ptySessionId: string, input: PtySpawnInput): void {
     let exited = false
-    let processName = 'terminal'
     const result = this.spawnPty(input, {
-      onData: (data, nextProcessName) => {
+      onData: (data, processName, foregroundSampled) => {
         if (exited) return
-        if (nextProcessName && nextProcessName !== processName) {
-          processName = nextProcessName
-          this.options.emit({ type: 'pty-process-name-changed', ptySessionId, processName })
-        }
-        this.options.emit({ type: 'pty-data', ptySessionId, data })
+        this.options.emit({ type: 'pty-data', ptySessionId, data, processName, foregroundSampled })
+      },
+      onProcessName: (processName) => {
+        if (exited) return
+        this.options.emit({ type: 'pty-process-name-sampled', ptySessionId, processName })
       },
       onExit: () => {
         if (exited) return

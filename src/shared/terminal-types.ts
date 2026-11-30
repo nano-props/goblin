@@ -394,6 +394,7 @@ export interface TerminalTitleEvent {
   terminalRuntimeGeneration: TerminalRuntimeGeneration
   terminalSessionId: string
   workspaceId: WorkspaceId
+  processName: string
   canonicalTitle: string | null
 }
 

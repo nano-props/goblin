@@ -616,8 +616,8 @@ export class TerminalSession {
     if (this.shouldStartAttachedSession()) this.start()
   }
 
-  handleServerTitle(canonicalTitle: string | null): void {
-    if (this.runtime.setCanonicalTitle(canonicalTitle)) this.notify('metadata')
+  handleServerTitle(canonicalTitle: string | null, processName: string): void {
+    if (this.runtime.updateTitle(canonicalTitle, processName)) this.notify('metadata')
   }
 
   handleExit(event: TerminalExitEvent): boolean {

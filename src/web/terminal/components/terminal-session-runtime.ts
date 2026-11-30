@@ -441,8 +441,9 @@ export class TerminalSessionRuntime {
     return { accepted: true, changed: identity.changed || lifecycleChanged }
   }
 
-  setCanonicalTitle(canonicalTitle: string | null): boolean {
-    return this.state.setCanonicalTitle(canonicalTitle)
+  updateTitle(canonicalTitle: string | null, processName: string): boolean {
+    const changed = this.state.setCanonicalTitle(canonicalTitle)
+    return this.state.setProcessName(processName) || changed
   }
 
   handleExit(event: { terminalRuntimeSessionId: string; terminalRuntimeGeneration: number }): boolean {

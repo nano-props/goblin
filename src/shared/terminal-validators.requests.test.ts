@@ -560,6 +560,7 @@ describe('shared terminal validators requests', () => {
           terminalRuntimeGeneration: 1,
           terminalSessionId: 'term-title-111111111111111',
           workspaceId: 'goblin+file:///repo',
+          processName: 'zsh',
           canonicalTitle: 'Task',
         },
       },

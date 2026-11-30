@@ -48,6 +48,7 @@ describe('TerminalSessionProjection lifecycle', () => {
       terminalRuntimeGeneration: 1,
       terminalSessionId,
       workspaceId: REPO_ROOT,
+      processName: 'zsh',
       canonicalTitle: 'updated title',
     })
     const s2 = projection.snapshot(terminalSessionId)

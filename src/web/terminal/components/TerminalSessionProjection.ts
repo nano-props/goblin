@@ -309,7 +309,9 @@ export class TerminalSessionProjection {
 
   handleServerTitle(event: TerminalTitleEvent): void {
     const classified = this.classifyRealtimeEvent(event)
-    if (classified?.classification === 'active') classified.session.handleServerTitle(event.canonicalTitle)
+    if (classified?.classification === 'active') {
+      classified.session.handleServerTitle(event.canonicalTitle, event.processName)
+    }
   }
 
   handleExit(event: TerminalExitEvent): void {

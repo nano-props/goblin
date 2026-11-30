@@ -31,9 +31,9 @@ export type PtyWorkerMessage =
   | PtyWorkerSpawnFailure
   | { type: 'pty-write-result'; requestId: string; status: 'accepted' | 'rejected' | 'indeterminate' }
   | { type: 'pty-resize-result'; requestId: string; accepted: boolean }
-  | { type: 'pty-data'; ptySessionId: string; data: string }
+  | { type: 'pty-data'; ptySessionId: string; data: string; processName: string; foregroundSampled: boolean }
   | { type: 'pty-exit'; ptySessionId: string; code: number | null; signal: NodeJS.Signals | null }
-  | { type: 'pty-process-name-changed'; ptySessionId: string; processName: string }
+  | { type: 'pty-process-name-sampled'; ptySessionId: string; processName: string }
 
 // Validate the worker → host IPC trust boundary before dispatch.
 const PtySessionIdStringSchema = v.pipe(v.string(), v.minLength(1))
@@ -54,6 +54,8 @@ const PtyDataMessageSchema = v.object({
   type: v.literal('pty-data'),
   ptySessionId: PtySessionIdStringSchema,
   data: v.string(),
+  processName: v.string(),
+  foregroundSampled: v.boolean(),
 })
 const PtyWriteResultMessageSchema = v.object({
   type: v.literal('pty-write-result'),
@@ -71,8 +73,8 @@ const PtyExitMessageSchema = v.object({
   code: v.nullable(v.number()),
   signal: v.nullable(v.string()),
 })
-const PtyProcessNameChangedMessageSchema = v.object({
-  type: v.literal('pty-process-name-changed'),
+const PtyProcessNameSampledMessageSchema = v.object({
+  type: v.literal('pty-process-name-sampled'),
   ptySessionId: PtySessionIdStringSchema,
   processName: v.string(),
 })
@@ -83,7 +85,7 @@ export const PtyWorkerMessageSchema = v.variant('type', [
   PtyResizeResultMessageSchema,
   PtyDataMessageSchema,
   PtyExitMessageSchema,
-  PtyProcessNameChangedMessageSchema,
+  PtyProcessNameSampledMessageSchema,
 ])
 
 export function normalizePtyWorkerMessage(value: unknown): PtyWorkerMessage | null {

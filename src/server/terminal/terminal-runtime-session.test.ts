@@ -440,6 +440,81 @@ describe('server terminal runtime sessions', () => {
     shutdown()
   })
 
+  test('clears the last command title on a confirmed shell return and accepts later shell titles', async () => {
+    const { host, shutdown, socket, terminalRuntimeSessionId } = await startControlledTerminalRuntime()
+    try {
+      const result = await host.attach('client_a', USER_1, {
+        terminalRuntimeSessionId,
+        terminalRuntimeGeneration: 1,
+        cols: 80,
+        rows: 24,
+      })
+      expect(result.ok).toBe(true)
+      const pty = mockPtys[0]
+      if (!pty) throw new Error('missing PTY')
+      pty.setProcessName('node')
+      pty.emitData('command output')
+      pty.emitData('\x1b]0;command title\x07', false)
+      socket.send.mockClear()
+
+      pty.emitProcessName('node')
+      expect(sentSocketMessages(socket)).toEqual([])
+      pty.emitData('$ ', false)
+      socket.send.mockClear()
+
+      pty.emitProcessName('zsh')
+      expect(sentSocketMessages(socket)).toMatchObject([
+        { type: 'title', event: { terminalRuntimeSessionId, processName: 'zsh', canonicalTitle: null } },
+      ])
+
+      socket.send.mockClear()
+      pty.emitData('\x1b]0;workspace\x07')
+      expect(sentSocketMessages(socket)).toMatchObject([
+        { type: 'title', event: { terminalRuntimeSessionId, processName: 'zsh', canonicalTitle: 'workspace' } },
+        { type: 'output' },
+      ])
+    } finally {
+      host.unregisterSocket('client_a', USER_1, socket)
+      shutdown()
+    }
+  })
+
+  test.each(['output', 'recheck'] as const)(
+    'keeps a title written before the shell is observed by %s',
+    async (source) => {
+      const { host, shutdown, socket, terminalRuntimeSessionId } = await startControlledTerminalRuntime()
+      try {
+        const attachInput = { terminalRuntimeSessionId, terminalRuntimeGeneration: 1, cols: 80, rows: 24 }
+        expect((await host.attach('client_a', USER_1, attachInput)).ok).toBe(true)
+        const pty = mockPtys[0]
+        if (!pty) throw new Error('missing PTY')
+        pty.setProcessName('node')
+        pty.emitData('\x1b]0;command title\x07')
+        pty.emitData('\x1b]0;workspace\x07', false)
+        pty.emitData('$ ', false)
+        socket.send.mockClear()
+
+        if (source === 'recheck') pty.emitProcessName('zsh')
+        else {
+          pty.setProcessName('zsh')
+          pty.emitData(' ')
+        }
+
+        expect(sentSocketMessages(socket)).not.toContainEqual(
+          expect.objectContaining({ type: 'title', event: expect.objectContaining({ canonicalTitle: null }) }),
+        )
+        expect(await host.attach('client_a', USER_1, attachInput)).toMatchObject({
+          ok: true,
+          processName: 'zsh',
+          canonicalTitle: 'workspace',
+        })
+      } finally {
+        host.unregisterSocket('client_a', USER_1, socket)
+        shutdown()
+      }
+    },
+  )
+
   test('reconciles workspace tabs when a PTY exits naturally', async () => {
     const { host, shutdown } = await buildRuntime()
     const socket = appRealtimeSocket()

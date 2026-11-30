@@ -180,6 +180,7 @@ describe('TerminalSessionProvider', () => {
       terminalRuntimeGeneration: 1,
       terminalSessionId: TERMINAL_SESSION_ID,
       workspaceId: WORKSPACE_ID,
+      processName: 'zsh',
       canonicalTitle: 'terminal title',
     }
     const exit: TerminalExitEvent = {

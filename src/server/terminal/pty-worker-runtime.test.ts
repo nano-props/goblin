@@ -1,10 +1,11 @@
 // Tests for the worker-side runtime. We mock the PTY adapter and exercise
 // the runtime's IPC message handling: spawn/write/resize/kill/shutdown
-// and the data/exit/process-name-changed emission paths.
+// and the data/exit/foreground sample emission paths.
 
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Mock } from 'vitest'
 import { PtyWorkerRuntime } from '#/server/terminal/pty-worker-runtime.ts'
+import type { TerminalPtyRuntimeEventObserver } from '#/server/terminal/terminal-pty-runtime.ts'
 import type { PtyWorkerMessage, PtyWorkerRequest } from '#/server/terminal/pty-worker-protocol.ts'
 
 interface MockPty {
@@ -13,52 +14,47 @@ interface MockPty {
   kill: Mock<() => void>
   emitData: (data: string) => void
   emitExit: () => void
-  get process(): string
-  setProcessName: (next: string) => void
+  emitProcessName: (next: string) => void
 }
 
 const mockPtys: MockPty[] = []
 
 vi.mock('#/server/terminal/terminal-pty-runtime.ts', () => ({
-  spawnTerminalPtyRuntime: vi.fn(
-    (_input: unknown, observer: { onData(data: string, processName: string): void; onExit(): void }) => {
-      let dataOwned = true
-      let exitOwned = true
-      let processName = 'zsh'
-      const pty = {
-        write: vi.fn(),
-        resize: vi.fn(),
-        kill: vi.fn(),
-        emitData: (data: string) => {
-          if (dataOwned) observer.onData(data, processName)
-        },
-        emitExit: () => {
-          if (exitOwned) observer.onExit()
-        },
-        setProcessName: (next: string) => {
-          processName = next
-        },
-        get process() {
-          return processName
-        },
-      }
-      mockPtys.push(pty)
+  spawnTerminalPtyRuntime: vi.fn((_input: unknown, observer: TerminalPtyRuntimeEventObserver) => {
+    let dataOwned = true
+    let exitOwned = true
+    let processName = 'zsh'
+    const pty = {
+      write: vi.fn(),
+      resize: vi.fn(),
+      kill: vi.fn(),
+      emitData: (data: string) => {
+        if (dataOwned) observer.onData(data, processName, true)
+      },
+      emitExit: () => {
+        if (exitOwned) observer.onExit()
+      },
+      emitProcessName: (next: string) => {
+        processName = next
+        if (dataOwned) observer.onProcessName(next)
+      },
+    }
+    mockPtys.push(pty)
 
-      return {
-        ok: true,
-        runtime: { write: pty.write, resize: pty.resize, kill: pty.kill, processName: () => processName },
-        events: {
-          disposeData: () => {
-            dataOwned = false
-          },
-          dispose: () => {
-            dataOwned = false
-            exitOwned = false
-          },
+    return {
+      ok: true,
+      runtime: { write: pty.write, resize: pty.resize, kill: pty.kill, processName: () => processName },
+      events: {
+        disposeData: () => {
+          dataOwned = false
         },
-      }
-    },
-  ),
+        dispose: () => {
+          dataOwned = false
+          exitOwned = false
+        },
+      },
+    }
+  }),
 }))
 
 function buildRuntime(options: { spawnPty?: ConstructorParameters<typeof PtyWorkerRuntime>[0]['spawnPty'] } = {}) {
@@ -97,7 +93,7 @@ describe('PtyWorkerRuntime', () => {
     }
     const { runtime, emitted } = buildRuntime({
       spawnPty: (_input, observer) => {
-        observer.onData('early output', 'zsh')
+        observer.onData('early output', 'zsh', true)
         return { ok: true, runtime: terminal, events: ownership }
       },
     })
@@ -105,8 +101,13 @@ describe('PtyWorkerRuntime', () => {
     runtime.handleMessage(spawnRequest('sync_data'))
 
     expect(emitted).toEqual([
-      { type: 'pty-process-name-changed', ptySessionId: 'pty_sync_data', processName: 'zsh' },
-      { type: 'pty-data', ptySessionId: 'pty_sync_data', data: 'early output' },
+      {
+        type: 'pty-data',
+        ptySessionId: 'pty_sync_data',
+        data: 'early output',
+        processName: 'zsh',
+        foregroundSampled: true,
+      },
       {
         type: 'pty-spawn-result',
         requestId: 'sync_data',
@@ -162,38 +163,6 @@ describe('PtyWorkerRuntime', () => {
       // sampled on the first output chunk.
       processName: 'terminal',
     })
-  })
-
-  test('samples the real process name on the first onData chunk', () => {
-    const { runtime, emitted } = buildRuntime()
-    runtime.handleMessage(spawnRequest('req'))
-    const pty = mockPtys[0]
-    if (!pty) throw new Error('no pty')
-    const ptySessionId = (
-      emitted.find((m) => m.type === 'pty-spawn-result' && m.ok) as { ptySessionId: string } | undefined
-    )?.ptySessionId
-    if (!ptySessionId) throw new Error('no session id')
-
-    pty.emitData('hello')
-
-    const nameChanges = emitted.filter((m) => m.type === 'pty-process-name-changed')
-    expect(nameChanges).toEqual([{ type: 'pty-process-name-changed', ptySessionId, processName: 'zsh' }])
-  })
-
-  test('does not re-sample on subsequent plain chunks when the title is unchanged', () => {
-    const { runtime, emitted } = buildRuntime()
-    runtime.handleMessage(spawnRequest('req'))
-    const pty = mockPtys[0]
-    if (!pty) throw new Error('no pty')
-
-    pty.emitData('a')
-    pty.emitData('b')
-    pty.emitData('c')
-
-    const nameChanges = emitted.filter((m) => m.type === 'pty-process-name-changed')
-    // Only the first-chunk sample fires; the next two plain chunks
-    // leave the cached name alone.
-    expect(nameChanges).toHaveLength(1)
   })
 
   test('pty-spawn reports a failed spawn without publishing a PTY', () => {
@@ -301,13 +270,15 @@ describe('PtyWorkerRuntime', () => {
     pty.emitData('hello')
     pty.emitExit()
 
-    expect(emitted.filter((m) => m.type === 'pty-data')).toEqual([{ type: 'pty-data', ptySessionId, data: 'hello' }])
+    expect(emitted.filter((m) => m.type === 'pty-data')).toEqual([
+      { type: 'pty-data', ptySessionId, data: 'hello', processName: 'zsh', foregroundSampled: true },
+    ])
     expect(emitted.filter((m) => m.type === 'pty-exit')).toEqual([
       { type: 'pty-exit', ptySessionId, code: null, signal: null },
     ])
   })
 
-  test('emits a title-OSC-driven process-name change on subsequent data chunks', () => {
+  test('forwards a standalone foreground observation with the same process name', () => {
     const { runtime, emitted } = buildRuntime()
     runtime.handleMessage(spawnRequest('req'))
     const ptySessionId = (
@@ -318,13 +289,9 @@ describe('PtyWorkerRuntime', () => {
     const pty = mockPtys[0]
     if (!pty) throw new Error('no pty')
     pty.emitData('plain-output')
-    pty.setProcessName('vim')
-    pty.emitData('\x1b]0;vim\x07')
-    const nameChanges = emitted.filter((m) => m.type === 'pty-process-name-changed')
-    expect(nameChanges).toEqual([
-      { type: 'pty-process-name-changed', ptySessionId, processName: 'zsh' },
-      { type: 'pty-process-name-changed', ptySessionId, processName: 'vim' },
-    ])
+    pty.emitProcessName('zsh')
+    const samples = emitted.filter((m) => m.type === 'pty-process-name-sampled')
+    expect(samples).toEqual([{ type: 'pty-process-name-sampled', ptySessionId, processName: 'zsh' }])
   })
 
   test('shutdown kills every live pty', () => {

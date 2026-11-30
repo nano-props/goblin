@@ -366,6 +366,7 @@ describe('terminal web host client', () => {
           terminalRuntimeGeneration: 1,
           terminalSessionId: 'term-111111111111111111111',
           workspaceId: 'goblin+file:///tmp/repo',
+          processName: 'zsh',
           canonicalTitle: '~/Developer/goblin — npm run dev',
         },
       }),
@@ -487,6 +488,7 @@ describe('terminal web host client', () => {
       terminalRuntimeGeneration: 1,
       terminalSessionId: 'term-111111111111111111111',
       workspaceId: 'goblin+file:///tmp/repo',
+      processName: 'zsh',
       canonicalTitle: '~/Developer/goblin — npm run dev',
     })
     expect(onExit).toHaveBeenCalledWith({

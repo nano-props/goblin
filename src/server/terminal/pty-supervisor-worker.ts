@@ -38,6 +38,7 @@ interface PendingSpawn {
   input: PtySpawnInput
   handle: PtyHandle
   ownership: PtyEventOwnership
+  initialProcessName: string | null
   resolve(value: PtySpawnResult): void
   timeout: ReturnType<typeof setTimeout> | null
 }
@@ -56,7 +57,6 @@ interface PendingResize {
 }
 
 interface PtyEventOwnership {
-  processName: string
   channel: PtyEventChannel
   exitCompletion: StickyCompletion
 }
@@ -98,12 +98,11 @@ export class WorkerBackedPtySupervisor implements PtySupervisor {
     const requestId = createRequestId()
     const handle = createPtyHandle(createPtySessionId())
     const ownership: PtyEventOwnership = {
-      processName: 'terminal',
       channel: createPtyEventChannel(),
       exitCompletion: new StickyCompletion(),
     }
     return await new Promise<PtySpawnResult>((resolve) => {
-      const pending: PendingSpawn = { input, handle, ownership, resolve, timeout: null }
+      const pending: PendingSpawn = { input, handle, ownership, initialProcessName: null, resolve, timeout: null }
       this.pendingSpawns.set(requestId, pending)
       this.pendingSpawnsByPtySessionId.set(handle.ptySessionId, pending)
       this.sendSpawnRequest(requestId, pending)
@@ -307,10 +306,8 @@ export class WorkerBackedPtySupervisor implements PtySupervisor {
         if (!settled) return
         this.lastSuccessfulResponseAt = this.now()
         this.consecutiveWorkerInvalidations = 0
-        if (message.processName !== 'terminal' || settled.ownership.processName === 'terminal') {
-          settled.ownership.processName = message.processName
-        }
-        const processName = settled.ownership.processName
+        const processName =
+          message.processName === 'terminal' ? (settled.initialProcessName ?? message.processName) : message.processName
         if (!settled.ownership.exitCompletion.completed) this.sessions.set(message.ptySessionId, settled.ownership)
         settled.resolve({
           ok: true,
@@ -327,14 +324,20 @@ export class WorkerBackedPtySupervisor implements PtySupervisor {
       }
       return
     }
-    if (message.type === 'pty-data') {
-      const ownership = this.eventOwnership(message.ptySessionId)
-      if (ownership) ownership.channel.sink.data({ data: message.data, processName: ownership.processName })
-      return
-    }
-    if (message.type === 'pty-process-name-changed') {
-      const ownership = this.eventOwnership(message.ptySessionId)
-      if (ownership) ownership.processName = message.processName
+    if (message.type === 'pty-data' || message.type === 'pty-process-name-sampled') {
+      const pending = this.pendingSpawnsByPtySessionId.get(message.ptySessionId)
+      if (pending) pending.initialProcessName = message.processName
+      const ownership = pending?.ownership ?? this.sessions.get(message.ptySessionId)
+      if (!ownership) return
+      if (message.type === 'pty-data') {
+        ownership.channel.sink.data({
+          data: message.data,
+          processName: message.processName,
+          foregroundSampled: message.foregroundSampled,
+        })
+      } else {
+        ownership.channel.sink.processName(message.processName)
+      }
       return
     }
     if (message.type === 'pty-exit') {

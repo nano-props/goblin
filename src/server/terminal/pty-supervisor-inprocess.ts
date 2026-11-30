@@ -62,8 +62,11 @@ export function createInProcessPtySupervisor(): PtySupervisor {
       const exitCompletion = new StickyCompletion()
       let entry: PtyEntry | null = null
       const result = spawnTerminalPtyRuntime(input, {
-        onData(data, processName) {
-          events.sink.data({ data, processName })
+        onData(data, processName, foregroundSampled) {
+          events.sink.data({ data, processName, foregroundSampled })
+        },
+        onProcessName(processName) {
+          events.sink.processName(processName)
         },
         onExit() {
           if (!exitCompletion.complete()) return
@@ -88,7 +91,7 @@ export function createInProcessPtySupervisor(): PtySupervisor {
       return {
         ok: true,
         handle,
-        processName: safeProcessName(entry.runtime),
+        processName: entry.runtime.processName(),
         events: {
           claim(observer) {
             const claim = entry.events.lease.claim(observer)
@@ -176,12 +179,4 @@ export function createInProcessPtySupervisor(): PtySupervisor {
 
 function createPtySessionId(): string {
   return createOpaqueId('pty')
-}
-
-function safeProcessName(runtime: TerminalPtyRuntime): string {
-  try {
-    return runtime.processName() || 'terminal'
-  } catch {
-    return 'terminal'
-  }
 }

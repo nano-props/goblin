@@ -79,7 +79,7 @@ describe('TerminalSession attachment and presentation', () => {
     expect(term.getSelection).not.toHaveBeenCalled()
   })
 
-  test('tracks server title changes separately from process name', async () => {
+  test('updates the title and its shell fallback without terminal output', async () => {
     const host = createTerminalHost()
     const notify = vi.fn()
     const session = new TerminalSession(descriptor, notify)
@@ -89,14 +89,19 @@ describe('TerminalSession attachment and presentation', () => {
     await flushUntil(() => session.snapshot().phase === 'open')
     notify.mockClear()
 
-    session.handleServerTitle('~/Developer/goblin — npm run dev')
+    session.handleServerTitle('example-app · npm run dev', 'node')
 
     expect(session.snapshot()).toMatchObject({
       phase: 'open',
-      processName: 'zsh',
-      canonicalTitle: '~/Developer/goblin — npm run dev',
+      processName: 'node',
+      canonicalTitle: 'example-app · npm run dev',
     })
     expect(notify).toHaveBeenCalledTimes(1)
+
+    session.handleServerTitle(null, 'zsh')
+
+    expect(session.snapshot()).toMatchObject({ processName: 'zsh', canonicalTitle: null })
+    expect(notify).toHaveBeenCalledTimes(2)
   })
 
   test('preserves a hydrated title when attaching a viewer session', () => {
