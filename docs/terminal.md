@@ -253,20 +253,14 @@ Recovery distinguishes fresh streaming from replay:
 - Fresh output received before presentation is queued without parsing, then
   flushed after the fitted viewport is revealed.
 
-The terminal provider preloads the regular font face in the background.
-Opening a view awaits the same bounded load before creating and fitting
-xterm. Once Regular is ready, the client preloads Bold in the background.
-Production uses Cache Storage for both faces when available. Italic and bold
-italic load through CSS when needed and use the HTTP cache. Development
-downloads fresh Regular and Bold bytes on each page load. A failed or
-timed-out Regular load prevents the view from opening and surfaces an error.
-The user can retry. Background preload failures are reported in the browser
-console.
+The terminal provider preloads the regular font face in the background,
+followed by Bold. Both use the CSS font declarations and the browser's HTTP
+cache for production assets. Italic and bold italic load on demand.
 
 While the view remains hidden, the client discloses the current operation
 delaying local presentation:
 
-- The client identifies the font wait while preparing xterm.
+- Preparing the terminal font precedes xterm creation and fitting.
 - A server restart remains identified as restarting; attach and recovery waits
   are identified as session synchronization.
 - A snapshot frame is identified as content loading while its authoritative

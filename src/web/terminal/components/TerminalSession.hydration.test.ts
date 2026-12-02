@@ -8,12 +8,14 @@ import {
   hydrateManagedSession,
   resetTerminalSessionHarness,
   terminalCalls,
+  terminalGeometryMocks,
   terminalXtermMocks,
 } from '#/web/test-utils/terminal-session.ts'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { TerminalSession } from '#/web/terminal/components/TerminalSession.ts'
 
 const xtermMocks = terminalXtermMocks()
+const geometryMocks = terminalGeometryMocks()
 
 beforeEach(resetTerminalSessionHarness)
 

@@ -359,8 +359,6 @@ export const en = {
   'terminal.restarting': 'Restarting terminal…',
   'terminal.restoring': 'Restoring terminal…',
   'terminal.loading-font': 'Loading terminal font…',
-  'terminal.font-load-failed': 'Unable to load the terminal font. Try again.',
-  'terminal.font-load-timeout': 'Loading the terminal font timed out. Try again.',
   'terminal.syncing-session': 'Syncing terminal session…',
   'terminal.loading-content': 'Loading terminal content…',
   'terminal.rendering': 'Rendering terminal…',

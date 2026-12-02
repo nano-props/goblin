@@ -12,6 +12,7 @@ import {
   resetTerminalSessionHarness,
   takeoverResult,
   terminalCalls,
+  terminalGeometryMocks,
   terminalXtermMocks,
 } from '#/web/test-utils/terminal-session.ts'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
@@ -21,6 +22,7 @@ import { TerminalSession } from '#/web/terminal/components/TerminalSession.ts'
 import { ClientRealtimeRequestError } from '#/web/realtime/client-realtime-request-error.ts'
 
 const xtermMocks = terminalXtermMocks()
+const geometryMocks = terminalGeometryMocks()
 
 beforeEach(resetTerminalSessionHarness)
 

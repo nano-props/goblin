@@ -356,8 +356,6 @@ export const ko: Record<DictKey, string> = {
   'terminal.restarting': '터미널 다시 시작 중…',
   'terminal.restoring': '터미널 복원 중…',
   'terminal.loading-font': '터미널 글꼴 불러오는 중…',
-  'terminal.font-load-failed': '터미널 글꼴을 불러올 수 없습니다. 다시 시도해 주세요.',
-  'terminal.font-load-timeout': '터미널 글꼴을 불러오는 시간이 초과되었습니다. 다시 시도해 주세요.',
   'terminal.syncing-session': '터미널 세션 동기화 중…',
   'terminal.loading-content': '터미널 내용 불러오는 중…',
   'terminal.rendering': '터미널 렌더링 중…',

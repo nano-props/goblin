@@ -9,18 +9,35 @@ import {
   resetTerminalSessionHarness,
   restartResult,
   terminalCalls,
+  terminalGeometryMocks,
   terminalXtermMocks,
 } from '#/web/test-utils/terminal-session.ts'
 import { waitForMicrotaskCondition } from '#/test-utils/microtasks.ts'
 import { TerminalSession } from '#/web/terminal/components/TerminalSession.ts'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
+const geometryMocks = terminalGeometryMocks()
 const xtermMocks = terminalXtermMocks()
 
 beforeEach(resetTerminalSessionHarness)
 
 describe('TerminalSession presentation pending operation disclosure', () => {
-  test('projects each pending operation from server synchronization through rendering', async () => {
+  test('projects font loading while that local operation is pending', async () => {
+    const preload = Promise.withResolvers<void>()
+    geometryMocks.preloadTerminalFont.mockReturnValueOnce(preload.promise)
+    const session = openControllerSession()
+    session.attach(createTerminalHost())
+
+    await waitForMicrotaskCondition(() => geometryMocks.preloadTerminalFont.mock.calls.length === 1)
+    expect(session.snapshot().presentationPendingOperation).toBe('font-load')
+    expect(terminalCalls.attach).not.toHaveBeenCalled()
+
+    preload.resolve()
+    await flushTerminalStart()
+    expect(session.snapshot().presentationPendingOperation).toBeUndefined()
+  })
+
+  test('projects each serial operation after font loading until rendering completes', async () => {
     const attach = Promise.withResolvers<ReturnType<typeof attachResult>>()
     terminalCalls.attach.mockReturnValueOnce(attach.promise)
     const notify = vi.fn()

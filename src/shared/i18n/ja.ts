@@ -360,8 +360,6 @@ export const ja: Record<DictKey, string> = {
   'terminal.restarting': 'ターミナルを再起動しています…',
   'terminal.restoring': 'ターミナルを復元しています…',
   'terminal.loading-font': 'ターミナルフォントを読み込んでいます…',
-  'terminal.font-load-failed': 'ターミナルフォントを読み込めませんでした。もう一度お試しください。',
-  'terminal.font-load-timeout': 'ターミナルフォントの読み込みがタイムアウトしました。もう一度お試しください。',
   'terminal.syncing-session': 'ターミナルセッションを同期しています…',
   'terminal.loading-content': 'ターミナルの内容を読み込んでいます…',
   'terminal.rendering': 'ターミナルを描画しています…',

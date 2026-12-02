@@ -375,14 +375,20 @@ vi.mock('@xterm/addon-search', () => ({ SearchAddon: xtermMocks.MockSearchAddon 
 vi.mock('@xterm/addon-unicode11', () => ({ Unicode11Addon: xtermMocks.MockUnicode11Addon }))
 vi.mock('@xterm/addon-web-links', () => ({ WebLinksAddon: xtermMocks.MockWebLinksAddon }))
 
-const loadTerminalFont = vi.hoisted(() => vi.fn<() => Promise<void>>())
-vi.mock('#/web/terminal/components/terminal-font.ts', async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  loadTerminalFont,
+// jsdom does not lay out; mock font preload so the synchronous happy path resolves.
+const geometryMocks = vi.hoisted(() => ({
+  preloadTerminalFont: vi.fn(async () => {}),
 }))
 
+vi.mock('#/web/terminal/components/terminal-font.ts', () => ({
+  preloadTerminalFont: geometryMocks.preloadTerminalFont,
+}))
 export function terminalXtermMocks() {
   return xtermMocks
+}
+
+export function terminalGeometryMocks() {
+  return geometryMocks
 }
 
 export class MockResizeObserver {
@@ -402,6 +408,54 @@ export class MockResizeObserver {
   }
 }
 
+class MockFontFaceSet {
+  private readonly loadingDoneHandlers = new Set<() => void>()
+  private readonly handlerMap = new Map<EventListenerOrEventListenerObject, () => void>()
+  private readyDeferred = Promise.withResolvers<void>()
+  ready = this.readyDeferred.promise
+
+  check(): boolean {
+    return false
+  }
+
+  load(): Promise<FontFace[]> {
+    return Promise.resolve([])
+  }
+
+  reset(): void {
+    this.loadingDoneHandlers.clear()
+    this.handlerMap.clear()
+    this.readyDeferred = Promise.withResolvers<void>()
+    this.ready = this.readyDeferred.promise
+  }
+
+  addEventListener(event: string, listener: EventListenerOrEventListenerObject): void {
+    if (event !== 'loadingdone') return
+    const handler =
+      typeof listener === 'function'
+        ? () => listener(new Event('loadingdone'))
+        : () => listener.handleEvent(new Event('loadingdone'))
+    this.handlerMap.set(listener, handler)
+    this.loadingDoneHandlers.add(handler)
+  }
+
+  removeEventListener(event: string, listener: EventListenerOrEventListenerObject): void {
+    if (event !== 'loadingdone') return
+    const handler = this.handlerMap.get(listener)
+    if (!handler) return
+    this.handlerMap.delete(listener)
+    this.loadingDoneHandlers.delete(handler)
+  }
+
+  resolveReady(): void {
+    this.readyDeferred.resolve()
+  }
+
+  emitLoadingDone(): void {
+    for (const handler of this.loadingDoneHandlers) handler()
+  }
+}
+
 export const terminalCalls = {
   attach: vi.fn<(input: TerminalAttachInput) => Promise<TerminalAttachResult>>(),
   restart: vi.fn<(input: TerminalRestartInput) => Promise<TerminalRestartResult>>(),
@@ -412,6 +466,7 @@ export const terminalCalls = {
   notifyBell: vi.fn<(input: TerminalNotifyBellInput) => Promise<TerminalMutationResult>>(),
 }
 export const openBrowserUrl = vi.fn()
+export const mockFonts = new MockFontFaceSet()
 let nextIdentityRevision = 0
 
 export function setNextTerminalIdentityRevision(value: number): void {
@@ -462,10 +517,11 @@ export function resetTerminalSessionHarness() {
   })
   MockResizeObserver.instances.length = 0
   vi.clearAllMocks()
-  loadTerminalFont.mockReset().mockResolvedValue(undefined)
   installTerminalThemeStyles()
   document.documentElement.setAttribute('data-theme', 'light')
+  mockFonts.reset()
   Object.defineProperty(globalThis, 'ResizeObserver', { configurable: true, value: MockResizeObserver })
+  Object.defineProperty(document, 'fonts', { configurable: true, value: mockFonts })
   Object.defineProperty(globalThis, 'requestAnimationFrame', {
     configurable: true,
     writable: true,
@@ -749,6 +805,11 @@ export function optionArrow(key: string): KeyboardEvent {
 export async function flushTerminalStart(): Promise<void> {
   // Drain xterm render frames and the session's normal debounced work.
   await vi.runAllTimersAsync()
+}
+
+export async function flushFontRefit(): Promise<void> {
+  // FONT_REMEASURE_DEBOUNCE_MS in the source is 80. Advance past it.
+  await vi.advanceTimersByTimeAsync(100)
 }
 
 export async function flushUntil(predicate: () => boolean): Promise<void> {

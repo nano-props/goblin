@@ -45,6 +45,7 @@ export class TerminalSessionView {
   private resizeObserver: ResizeObserver | null = null
   private disposables: Array<{ dispose: () => void }> = []
   private disposeThemeObserver: (() => void) | null = null
+  private disposeFontObserver: (() => void) | null = null
   private host: HTMLElement | null = null
   private presentationState: 'pending' | 'presented' = 'pending'
   private pendingFocusRequest: TerminalFocusRequest | null = null
@@ -190,6 +191,7 @@ export class TerminalSessionView {
     term.open(this.xtermHost)
     this.installTouchScroll(term)
     this.installViewportReveal(term)
+    this.installFontObserver(term)
     return term
   }
 
@@ -273,6 +275,7 @@ export class TerminalSessionView {
     for (const disposable of this.disposables.splice(0)) disposable.dispose()
     this.disposeThemeObserver?.()
     this.disposeThemeObserver = null
+    this.stopObservingFonts()
     this.safariShiftKeyResolver.reset()
     this.fitAddon = null
     this.searchAddon = null
@@ -422,6 +425,25 @@ export class TerminalSessionView {
     this.disconnectResizeObserver()
     this.resizeObserver = new ResizeObserver(() => this.handlers.onLayout())
     this.resizeObserver.observe(this.xtermHost)
+  }
+
+  private installFontObserver(term: XTermTerminal): void {
+    this.stopObservingFonts()
+    const fonts = document.fonts
+    if (!fonts) return
+    const refit = () => {
+      if (this.term === term) this.handlers.onLayout()
+    }
+    fonts.ready.then(refit).catch(() => {})
+    fonts.addEventListener?.('loadingdone', refit)
+    this.disposeFontObserver = () => {
+      fonts.removeEventListener?.('loadingdone', refit)
+    }
+  }
+
+  private stopObservingFonts(): void {
+    this.disposeFontObserver?.()
+    this.disposeFontObserver = null
   }
 
   private disconnectResizeObserver(): void {

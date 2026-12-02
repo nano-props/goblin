@@ -19,7 +19,6 @@ import type {
 import { claimTerminalAutoFocus, resetTerminalAutoFocusForTest } from '#/web/terminal/focus.ts'
 import { beginAppNavigation } from '#/web/app/navigation/lifecycle.ts'
 import { ClientRealtimeRequestError } from '#/web/realtime/client-realtime-request-error.ts'
-import { TerminalFontLoadError } from '#/web/terminal/components/terminal-font.ts'
 import {
   TerminalSessionView,
   completeFilesystemTargetSnapshot,
@@ -779,20 +778,6 @@ describe('TerminalSessionView presentation and focus', () => {
     }
   })
 
-  test('replaces the opening indicator with retry when the first font load fails', async () => {
-    const view = await renderTerminalSession(
-      {},
-      { snapshot: { ...EMPTY_OPENING_SNAPSHOT, presentationRecovery: 'failed' } },
-    )
-
-    try {
-      expect(view.container.querySelector('[role="status"]')).toBeNull()
-      expect(view.container.querySelector('[role="alert"]')?.textContent).toContain('terminal.retry-restoring')
-    } finally {
-      await view.cleanup()
-    }
-  })
-
   test('renders workspace projection failure as static feedback during presentation recovery', async () => {
     const view = await renderTerminalSession(
       {},
@@ -902,24 +887,6 @@ describe('TerminalSessionView presentation and focus', () => {
 
       expect(toast.error).toHaveBeenCalledTimes(tone === 'error' ? 1 : 0)
       expect(toast.warning).toHaveBeenCalledTimes(tone === 'warning' ? 1 : 0)
-    } finally {
-      await view.cleanup()
-    }
-  })
-
-  test('shows the font timeout toast when takeover cannot prepare the terminal', async () => {
-    const { toast } = await import('vue-sonner')
-    vi.mocked(toast.error).mockClear()
-    const takeover = vi.fn().mockRejectedValue(new TerminalFontLoadError('terminal.font-load-timeout', {}))
-    const view = await renderTerminalSession(
-      { takeover },
-      { snapshot: { ...OPEN_CONTROLLER_SNAPSHOT, attachment: { role: 'viewer' } } },
-    )
-
-    try {
-      const button = view.container.querySelector('button')
-      await flushTestUpdates(() => button?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
-      expect(toast.error).toHaveBeenCalledExactlyOnceWith('terminal.font-load-timeout', { id: 'terminal-font-load' })
     } finally {
       await view.cleanup()
     }

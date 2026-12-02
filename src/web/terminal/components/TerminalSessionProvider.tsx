@@ -1,13 +1,12 @@
 import { defineComponent, onMounted, onScopeDispose, watch } from 'vue'
 import '#/web/terminal/components/terminal-session.css'
-import { terminalSessionProviderLog } from '#/web/logger.ts'
 import { workspacesStore } from '#/web/stores/workspaces/store.ts'
 import { terminalClient } from '#/web/terminal/client-facade.ts'
 import {
   provideTerminalSessionContext,
   provideTerminalSessionReadContext,
 } from '#/web/terminal/components/terminal-session-context.ts'
-import { loadTerminalFont } from '#/web/terminal/components/terminal-font.ts'
+import { preloadTerminalFont } from '#/web/terminal/components/terminal-font.ts'
 import { useTerminalSessionProjection } from '#/web/terminal/components/use-terminal-session-projection.ts'
 import { setTerminalSessionCommandBridge } from '#/web/terminal/components/terminal-session-command-bridge.ts'
 import { useTerminalRuntimeMembershipIndex } from '#/web/terminal/components/terminal-runtime-membership-index.ts'
@@ -24,12 +23,8 @@ export const TerminalSessionProvider = defineComponent({
     )
     const projection = useTerminalSessionProjection()
 
-    onMounted(async () => {
-      try {
-        await loadTerminalFont()
-      } catch (error) {
-        terminalSessionProviderLog.warn('terminal font preload failed', { error })
-      }
+    onMounted(() => {
+      void preloadTerminalFont().then(() => preloadTerminalFont('bold'))
     })
 
     // The client projection is an external owner. Keep its membership and

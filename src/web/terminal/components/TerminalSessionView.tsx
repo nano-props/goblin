@@ -14,7 +14,6 @@ import type { PasteResolution } from '#/web/clipboard/resolver.ts'
 import { planTerminalPathWrite } from '#/web/clipboard/terminal-path-write.ts'
 import { TerminalComposer } from '#/web/terminal/components/terminal-composer.tsx'
 import type { TerminalComposerHandle, TerminalComposerLabels } from '#/web/terminal/components/terminal-composer.tsx'
-import { TerminalFontLoadError } from '#/web/terminal/components/terminal-font.ts'
 import { isImeOwnedKeyboardEvent, isMacNavigatorPlatform } from '#/web/terminal/components/terminal-keyboard.ts'
 import {
   AttachmentOverlay,
@@ -499,15 +498,12 @@ export const TerminalSessionView = defineComponent<TerminalSessionViewProps>({
       const projectionPhase = props.projectionPhase ?? 'ready'
       const projectionPending = projectionPhase === 'pending'
       const projectionFailed = projectionPhase === 'failed'
-      const showPresentationFailure = !showErrorChip && presentationRecovery === 'failed'
+      const showPresentationFailure = !showErrorChip && !attaching && presentationRecovery === 'failed'
       const showProjectionRecoveryFailure = !showErrorChip && projectionFailed && presentationRecovery !== 'failed'
       const showEmptyCta =
         currentSessionPhase === 'opening' && !hasSessions && projectionPhase === 'ready' && !createPending.value
       const showStatusOverlay =
-        (attaching &&
-          !showEmptyCta &&
-          !showPresentationFailure &&
-          !(currentSessionPhase === 'opening' && !descriptor.value && projectionFailed)) ||
+        (attaching && !showEmptyCta && !(currentSessionPhase === 'opening' && !descriptor.value && projectionFailed)) ||
         (!showErrorChip && !attaching && presentationRecovery === 'pending' && !projectionFailed)
       const presentationPendingOperationLabelKey = currentSnapshot.presentationPendingOperation
         ? TERMINAL_PRESENTATION_PENDING_OPERATION_LABEL_KEYS[currentSnapshot.presentationPendingOperation]
@@ -679,10 +675,6 @@ export const TerminalSessionView = defineComponent<TerminalSessionViewProps>({
 })
 
 function showTerminalTakeoverFailure(error: unknown, t: (key: string) => string): void {
-  if (error instanceof TerminalFontLoadError) {
-    toast.error(t(error.messageKey), { id: 'terminal-font-load' })
-    return
-  }
   if (error instanceof ClientRealtimeRequestError) {
     if (error.delivery === 'indeterminate') {
       toast.warning(t('terminal.takeover-delivery-uncertain'))
