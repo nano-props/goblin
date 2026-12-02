@@ -23,8 +23,9 @@ export const TerminalSessionProvider = defineComponent({
     )
     const projection = useTerminalSessionProjection()
 
-    onMounted(() => {
-      void preloadTerminalFont().then(() => preloadTerminalFont('bold'))
+    onMounted(async () => {
+      await preloadTerminalFont()
+      await preloadTerminalFont('bold')
     })
 
     // The client projection is an external owner. Keep its membership and
