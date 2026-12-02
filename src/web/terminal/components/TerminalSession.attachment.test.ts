@@ -762,6 +762,71 @@ describe('TerminalSession attachment and presentation', () => {
     expect(toastError).not.toHaveBeenCalled()
   })
 
+  test.each(['resolves', 'rejects'])('keeps viewer presentation when a superseded font wait %s', async (outcome) => {
+    const toastError = vi.spyOn(toast, 'error').mockImplementation(() => 'test-toast')
+    const pendingFont = Promise.withResolvers<void>()
+    vi.mocked(loadTerminalFont).mockReturnValueOnce(pendingFont.promise)
+    const session = new TerminalSession(descriptor, vi.fn())
+    const runtime = {
+      terminalRuntimeGeneration: 1,
+      phase: 'open',
+      controllerStatus: 'connected',
+      canonicalSize: { cols: 100, rows: 30 },
+    } as const
+    hydrateManagedSession(session, { ...runtime, role: 'controller' })
+    session.attach(createTerminalHost())
+    expect(session.snapshot().presentationPendingOperation).toBe('font-load')
+
+    session.handleIdentity({
+      terminalRuntimeSessionId: 'pty_session_1_aaaaaaaaa',
+      terminalRuntimeGeneration: 1,
+      identityRevision: 1,
+      role: 'viewer',
+      controllerStatus: 'connected',
+      canonicalSize: runtime.canonicalSize,
+    })
+    hydrateManagedSession(session, { ...runtime, identityRevision: 1, role: 'viewer', canonicalTitle: 'Updated title' })
+
+    if (outcome === 'rejects') pendingFont.reject(new TerminalFontLoadError('terminal.font-load-timeout', {}))
+    else pendingFont.resolve()
+    await flushTerminalStart()
+
+    const snapshot = session.snapshot()
+    expect(snapshot).toMatchObject({ phase: 'open', canonicalTitle: 'Updated title', attachment: { role: 'viewer' } })
+    expect(snapshot.presentationRecovery).toBeUndefined()
+    expect(snapshot.presentationPendingOperation).toBeUndefined()
+    expect(terminalCalls.attach).not.toHaveBeenCalled()
+    expect(xtermMocks.terminals).toHaveLength(0)
+    expect(toastError).not.toHaveBeenCalled()
+  })
+
+  test('stops before attach when publishing the request status loses control', async () => {
+    const session = new TerminalSession(descriptor, () => {
+      if (session.snapshot().presentationPendingOperation !== 'server-sync') return
+      session.handleIdentity({
+        terminalRuntimeSessionId: 'pty_session_1_aaaaaaaaa',
+        terminalRuntimeGeneration: 1,
+        identityRevision: 1,
+        role: 'viewer',
+        controllerStatus: 'connected',
+        canonicalSize: { cols: 100, rows: 30 },
+      })
+    })
+    hydrateManagedSession(session, {
+      terminalRuntimeGeneration: 1,
+      phase: 'open',
+      role: 'controller',
+      controllerStatus: 'connected',
+      canonicalSize: { cols: 100, rows: 30 },
+    })
+    session.attach(createTerminalHost())
+    await flushTerminalStart()
+
+    expect(terminalCalls.attach).not.toHaveBeenCalled()
+    expect(session.snapshot().attachment).toEqual({ role: 'viewer' })
+    expect(session.snapshot().presentationRecovery).toBeUndefined()
+  })
+
   test('does not resize or scroll the discarded xterm when attach resolves as viewer', async () => {
     terminalCalls.attach.mockResolvedValueOnce(
       attachResult('pty_session_1_aaaaaaaaa', {

@@ -613,6 +613,19 @@ export class TerminalSession {
   ): void {
     const binding = this.runtime.currentRuntimeBinding()
     const bindingChanged = previousBinding !== null && !sameTerminalRuntimeBinding(previousBinding, binding)
+    if (attachmentEligibilityChanged && !canAttach && this.presentationAbortController) {
+      const attempt = this.runtime.currentAttemptToken()
+      const dispatched = this.inFlightStartOperation?.attempt
+      // Only retire local admission here. A dispatched request still settles against the runtime.
+      if (
+        attempt &&
+        !this.runtime.currentAttemptIsIndeterminate() &&
+        (!dispatched || !sameAttempt(attempt, dispatched))
+      ) {
+        this.runtime.cancelStartAttempt(attempt)
+      }
+      this.destroyActiveView({ preserveTransientState: true })
+    }
     if (bindingChanged || attachmentEligibilityChanged || this.runtime.clientRole() === 'viewer') {
       this.setPresentationRecovery(undefined)
     }
@@ -747,9 +760,9 @@ export class TerminalSession {
   }
 
   private async startAsync(epoch: number, attempt: TerminalRuntimeAttemptToken): Promise<void> {
+    const presentationAbortController = this.beginPendingPresentation()
     const recovery = this.runtime.phase() === 'open' ? 'pending' : this.presentationRecovery
     this.publishPresentationState(recovery, 'font-load')
-    const presentationAbortController = this.beginPendingPresentation()
     let term: XTermTerminal
     try {
       term = await this.openPhase(epoch)
@@ -880,6 +893,7 @@ export class TerminalSession {
     attempt: TerminalRuntimeAttemptToken,
     term: XTermTerminal,
   ): Promise<TerminalStartResultWithController | null> {
+    this.assertCurrentStart(epoch, term)
     const existing = this.inFlightStartOperation
     if (existing && !sameAttempt(existing.attempt, attempt)) {
       try {
