@@ -151,6 +151,33 @@ test('downloads the font if Cache Storage is inaccessible', async () => {
   expect(put).not.toHaveBeenCalled()
 })
 
+test.each(['open', 'match'])('falls back to HTTP when the cache %s hangs', async (operation) => {
+  useFakeTimers()
+  const cacheOperation = operation === 'open' ? openCache : match
+  const lateResult = Promise.withResolvers<unknown>()
+  cacheOperation.mockReturnValueOnce(lateResult.promise)
+  const fetchFont = mockFetch(fontResponse)
+  const load = loadTerminalFont()
+
+  await vi.advanceTimersByTimeAsync(999)
+  expect(cacheOperation).toHaveBeenCalledOnce()
+  expect(fetchFont).not.toHaveBeenCalled()
+
+  await vi.advanceTimersByTimeAsync(1)
+  expect(fetchFont).toHaveBeenCalledExactlyOnceWith(regularFontUrl, {
+    cache: 'default',
+    signal: expect.any(AbortSignal),
+  })
+  await expect(load).resolves.toBeUndefined()
+  await waitForBold()
+
+  const lateMatch = vi.fn()
+  lateResult.resolve(operation === 'open' ? { match: lateMatch, put } : fontResponse())
+  await vi.advanceTimersByTimeAsync(0)
+  expect(lateMatch).not.toHaveBeenCalled()
+  expect(createFont).toHaveBeenCalledTimes(2)
+})
+
 test('replaces an unreadable cached font with a valid download', async () => {
   match.mockResolvedValueOnce(fontResponse())
   decode.mockRejectedValueOnce(new Error('Invalid font bytes'))

@@ -7,6 +7,7 @@ import { TERMINAL_FONT_NAME } from '#/web/terminal/components/terminal-geometry.
 // Production URLs include a content hash, so old entries cannot serve a new font version.
 // Keep retention under browser control so older open pages can still use their cached asset.
 const TERMINAL_FONT_CACHE = 'goblin-fonts'
+const CACHE_READ_TIMEOUT_MS = 1_000
 const TERMINAL_FONT_TIMEOUT_MS = 30_000
 
 let regularFontLoad: Promise<void> | undefined
@@ -55,13 +56,18 @@ async function registerTerminalFont(url: string, weight: '400' | '700'): Promise
 async function readTerminalFont(url: string, weight: '400' | '700', signal: AbortSignal): Promise<FontFace> {
   let cache: Cache | undefined
   if (!import.meta.env.DEV) {
+    const timeout = createTimeoutAbortController(CACHE_READ_TIMEOUT_MS, 'Terminal font cache read timed out')
+    const cacheSignal = AbortSignal.any([signal, timeout.signal])
     try {
-      cache = await caches.open(TERMINAL_FONT_CACHE)
-      signal.throwIfAborted()
-      const cachedResponse = await cache.match(url)
-      if (cachedResponse) return await decodeFont(cachedResponse, weight, signal)
+      cache = await waitForPromiseWithSignal(caches.open(TERMINAL_FONT_CACHE), cacheSignal)
+      const cachedResponse = await waitForPromiseWithSignal(cache.match(url), cacheSignal)
+      if (cachedResponse) {
+        return await waitForPromiseWithSignal(decodeFont(cachedResponse, weight, cacheSignal), cacheSignal)
+      }
     } catch {
-      // A cache read or decode failure leaves the deployed font available over HTTP.
+      // Leave time to load the deployed font when the optional cache stalls or fails.
+    } finally {
+      timeout.dispose()
     }
   }
 

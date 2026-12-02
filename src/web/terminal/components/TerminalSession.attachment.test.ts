@@ -723,6 +723,25 @@ describe('TerminalSession attachment and presentation', () => {
     expect(session.isVisible()).toBe(true)
   })
 
+  test('preserves the first attach server error after retrying a font timeout', async () => {
+    vi.mocked(loadTerminalFont).mockRejectedValueOnce(new TerminalFontLoadError('terminal.font-load-timeout', {}))
+    terminalCalls.attach.mockResolvedValueOnce({ ok: false, message: 'error.workspace-runtime-stale' })
+    const session = new TerminalSession(descriptor, vi.fn())
+    hydrateManagedSession(session)
+
+    session.attach(createTerminalHost())
+    await flushTerminalStart()
+    expect(session.snapshot().presentationRecovery).toBe('failed')
+    expect(terminalCalls.attach).not.toHaveBeenCalled()
+
+    expect(session.retryPresentation()).toBe(true)
+    await flushTerminalStart()
+
+    expect(terminalCalls.attach).toHaveBeenCalledOnce()
+    expect(session.snapshot()).toMatchObject({ phase: 'error', message: 'error.workspace-runtime-stale' })
+    expect(session.snapshot().presentationRecovery).toBeUndefined()
+  })
+
   test.each(['resolves', 'rejects'])('keeps a detached view closed when its font promise %s', async (outcome) => {
     const toastError = vi.spyOn(toast, 'error').mockImplementation(() => 'test-toast')
     const pendingFont = Promise.withResolvers<void>()

@@ -719,7 +719,7 @@ export class TerminalSession {
     ) {
       return false
     }
-    this.setPresentationRecovery('pending')
+    this.setPresentationRecovery(undefined)
     this.start()
     return true
   }
