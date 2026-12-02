@@ -253,6 +253,10 @@ Recovery distinguishes fresh streaming from replay:
 - Fresh output received before presentation is queued without parsing, then
   flushed after the fitted viewport is revealed.
 
+The terminal provider preloads the regular font face in the background,
+followed by Bold. Both use the CSS font declarations and the browser's HTTP
+cache for production assets. Italic and bold italic load on demand.
+
 While the view remains hidden, the client discloses the current operation
 delaying local presentation:
 

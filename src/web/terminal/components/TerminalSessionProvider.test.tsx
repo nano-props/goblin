@@ -71,7 +71,7 @@ const projection = vi.hoisted(() => ({
   retryPresentation: vi.fn(),
 }))
 
-const geometryMocks = vi.hoisted(() => ({ preloadTerminalFont: vi.fn().mockResolvedValue(undefined) }))
+const fontMocks = vi.hoisted(() => ({ preloadTerminalFont: vi.fn(async () => {}) }))
 const runtimeMembershipIndex = vi.hoisted<TerminalRuntimeMembershipIndex>(() => new Map())
 
 type RealtimeListeners = {
@@ -136,7 +136,7 @@ vi.mock('#/web/terminal/components/terminal-runtime-membership-index.ts', async 
   }
 })
 
-vi.mock('#/web/terminal/components/terminal-font.ts', () => geometryMocks)
+vi.mock('#/web/terminal/components/terminal-font.ts', () => fontMocks)
 
 vi.mock('#/web/terminal/client-facade.ts', () => ({
   terminalClient: {
@@ -246,9 +246,14 @@ describe('TerminalSessionProvider', () => {
     result.unmount()
   })
 
-  test('prewarms the terminal font on mount', () => {
+  test('prewarms Regular on mount and then prewarms Bold', async () => {
+    const regular = Promise.withResolvers<void>()
+    fontMocks.preloadTerminalFont.mockReturnValueOnce(regular.promise)
     const result = renderProvider()
-    expect(geometryMocks.preloadTerminalFont).toHaveBeenCalledTimes(1)
+    expect(fontMocks.preloadTerminalFont).toHaveBeenCalledTimes(1)
+    expect(fontMocks.preloadTerminalFont).toHaveBeenNthCalledWith(1)
+    await flushTestUpdates(() => regular.resolve())
+    expect(fontMocks.preloadTerminalFont).toHaveBeenNthCalledWith(2, 'bold')
     result.unmount()
   })
 
