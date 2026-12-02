@@ -12,7 +12,8 @@ import type {
 } from '#/shared/terminal-types.ts'
 import { terminalClient } from '#/web/terminal/client-facade.ts'
 import { openExternalUrl } from '#/web/app/shell-client.ts'
-import { preloadTerminalFont } from '#/web/terminal/components/terminal-font.ts'
+import { loadTerminalFont, TerminalFontLoadError } from '#/web/terminal/components/terminal-font.ts'
+import { translate } from '#/web/stores/i18n-vue.ts'
 import {
   projectTerminalStartResultForClient,
   type TerminalStartResultWithController,
@@ -210,6 +211,7 @@ export class TerminalSession {
     if (this.disposed) return
     const attempt = this.runtime.prepareRestart()
     if (!attempt) return
+    if (this.presentationRecovery === 'failed') this.setPresentationRecovery(undefined)
     this.replaceActiveView(attempt)
     this.notify('metadata')
   }
@@ -520,6 +522,7 @@ export class TerminalSession {
 
   hydrate(input: TerminalSessionHydrationInput, source: TerminalAuthoritativeHydrationSource = 'snapshot'): void {
     const previousBinding = this.runtime.currentRuntimeBinding()
+    const couldAttach = this.shouldStartAttachedSession()
     const hydration = this.runtime.hydrateRepoSession(
       {
         terminalRuntimeSessionId: input.terminalRuntimeSessionId,
@@ -540,16 +543,20 @@ export class TerminalSession {
       return
     }
     if (hydration.disposition === 'ignored') return
-    this.applyHydrationInput(hydration.changed, previousBinding)
+    this.applyRuntimeUpdate(hydration.changed, previousBinding, couldAttach)
   }
 
-  private applyHydrationInput(
+  private applyRuntimeUpdate(
     changed: boolean,
     previousBinding: TerminalRuntimeBinding | null,
+    couldAttach: boolean,
     notifyChange = true,
   ): void {
-    if (changed) this.reconcileViewOwnership(previousBinding)
-    if (changed && notifyChange) this.notify('metadata')
+    const canAttach = this.shouldStartAttachedSession()
+    const attachmentEligibilityChanged = couldAttach !== canAttach
+    if (!changed && !attachmentEligibilityChanged) return
+    this.reconcileViewOwnership(previousBinding, canAttach, attachmentEligibilityChanged)
+    if (notifyChange) this.notify('metadata')
   }
 
   pendingAuthoritativeRuntimeBinding(): TerminalRuntimeBinding | null {
@@ -558,9 +565,10 @@ export class TerminalSession {
 
   commitPendingAuthoritativeHydration(binding: TerminalRuntimeBinding): boolean {
     const previousBinding = this.runtime.currentRuntimeBinding()
+    const couldAttach = this.shouldStartAttachedSession()
     const committed = this.runtime.commitPendingAuthoritativeHydration(binding)
     if (!committed.accepted) return false
-    this.applyHydrationInput(committed.changed, previousBinding, false)
+    this.applyRuntimeUpdate(committed.changed, previousBinding, couldAttach, false)
     return true
   }
 
@@ -580,10 +588,9 @@ export class TerminalSession {
 
   handleIdentity(event: TerminalIdentityViewModel): void {
     const previousBinding = this.runtime.currentRuntimeBinding()
+    const couldAttach = this.shouldStartAttachedSession()
     const identity = this.runtime.handleIdentity(event)
-    if (!identity.accepted || !identity.changed) return
-    this.reconcileViewOwnership(previousBinding)
-    this.notify('metadata')
+    if (identity.accepted) this.applyRuntimeUpdate(identity.changed, previousBinding, couldAttach)
   }
 
   handleLifecycle(event: TerminalLifecycleViewModel): void {
@@ -599,10 +606,14 @@ export class TerminalSession {
     this.notify('metadata')
   }
 
-  private reconcileViewOwnership(previousBinding: TerminalRuntimeBinding | null): void {
+  private reconcileViewOwnership(
+    previousBinding: TerminalRuntimeBinding | null,
+    canAttach: boolean,
+    attachmentEligibilityChanged: boolean,
+  ): void {
     const binding = this.runtime.currentRuntimeBinding()
     const bindingChanged = previousBinding !== null && !sameTerminalRuntimeBinding(previousBinding, binding)
-    if (this.presentationRecovery === 'failed' || bindingChanged || !this.runtime.isController()) {
+    if (bindingChanged || attachmentEligibilityChanged || this.runtime.clientRole() === 'viewer') {
       this.setPresentationRecovery(undefined)
     }
     if (this.view.currentTerminal() && (bindingChanged || !this.runtime.isController())) {
@@ -613,7 +624,7 @@ export class TerminalSession {
       this.destroyActiveView({ preserveTransientState: true })
     }
     if (!this.view.isConnected() || this.view.currentTerminal()) return
-    if (this.shouldStartAttachedSession()) this.start()
+    if (canAttach) this.start()
   }
 
   handleServerTitle(canonicalTitle: string | null, processName: string): void {
@@ -653,6 +664,7 @@ export class TerminalSession {
     const presentationAbortController = this.beginPendingPresentation()
     try {
       const term = await this.openPhase(epoch)
+      this.assertCurrentStart(epoch, term)
       const result = await terminalClient.takeover({
         ...binding,
         cols: term.cols,
@@ -735,8 +747,8 @@ export class TerminalSession {
   }
 
   private async startAsync(epoch: number, attempt: TerminalRuntimeAttemptToken): Promise<void> {
-    if (this.runtime.phase() === 'open') this.publishPresentationState('pending', 'font-load')
-    else this.setPresentationPendingOperation('font-load')
+    const recovery = this.runtime.phase() === 'open' ? 'pending' : this.presentationRecovery
+    this.publishPresentationState(recovery, 'font-load')
     const presentationAbortController = this.beginPendingPresentation()
     let term: XTermTerminal
     try {
@@ -764,6 +776,7 @@ export class TerminalSession {
     let currentAttempt = attempt
     try {
       binding: for (;;) {
+        this.assertCurrentStart(epoch, term)
         this.setPresentationPendingOperation(currentAttempt.operation === 'restart' ? 'server-restart' : 'server-sync')
         const result = await this.ipcPhase(epoch, currentAttempt, term)
         if (!result) {
@@ -821,8 +834,9 @@ export class TerminalSession {
     if (!this.isCurrentStartEpoch(epoch)) return
     const indeterminate = this.runtime.currentAttemptIsIndeterminate()
     const resolution = this.runtime.cancelStartAttempt(attempt)
+    const fontError = error instanceof TerminalFontLoadError ? error : null
     const nextPresentationRecovery = (() => {
-      if (resolution !== 'restored' || this.presentationRecovery !== 'pending' || indeterminate) {
+      if (resolution !== 'restored' || indeterminate || (!fontError && this.presentationRecovery !== 'pending')) {
         return this.presentationRecovery
       }
       return error instanceof StartCancelledError ? undefined : 'failed'
@@ -843,12 +857,13 @@ export class TerminalSession {
         error,
       })
     }
+    if (fontError) toast.error(translate(fontError.messageKey), { id: 'terminal-font-load' })
   }
 
   private async openPhase(epoch: number): Promise<XTermTerminal> {
-    if (this.disposed || this.startEpoch !== epoch || this.view.currentTerminal()) throw new StartCancelledError()
-    await preloadTerminalFont()
-    if (this.disposed || this.startEpoch !== epoch || !this.view.canOpenTerminal()) throw new StartCancelledError()
+    await loadTerminalFont()
+    if (this.disposed || this.startEpoch !== epoch || this.view.currentTerminal() || !this.view.canOpenTerminal())
+      throw new StartCancelledError()
     const term = this.view.openTerminal()
     this.renderQueue = new TerminalRenderQueue(term, {
       isCurrent: () => !this.disposed && this.view.currentTerminal() === term,

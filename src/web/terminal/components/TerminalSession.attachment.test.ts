@@ -1,16 +1,13 @@
 // @vitest-environment jsdom
 import {
-  MockResizeObserver,
   attachResult,
   createTerminalHost,
   descriptor,
   emitSessionOutput,
-  flushFontRefit,
   flushTerminalStart,
   flushUntil,
   openBrowserUrl,
   hydrateManagedSession,
-  mockFonts,
   optionArrow,
   resetTerminalSessionHarness,
   startHiddenFreshStreamPresentation,
@@ -18,7 +15,6 @@ import {
   startPendingFocusRequest,
   streamAttachResult,
   terminalCalls,
-  terminalGeometryMocks,
   terminalRect,
   terminalXtermMocks,
 } from '#/web/test-utils/terminal-session.ts'
@@ -26,11 +22,13 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 import type { TerminalAttachResult } from '#/shared/terminal-types.ts'
 import { flushMicrotasks, waitForMicrotaskCondition } from '#/test-utils/microtasks.ts'
 import { TerminalSession } from '#/web/terminal/components/TerminalSession.ts'
+import { loadTerminalFont, TerminalFontLoadError } from '#/web/terminal/components/terminal-font.ts'
+import { translate } from '#/web/stores/i18n-vue.ts'
+import { toast } from 'vue-sonner'
 import { terminalLog } from '#/web/logger.ts'
 import { keyboardEventForTest } from '#/web/test-utils/keyboard-event.ts'
 
 const xtermMocks = terminalXtermMocks()
-const geometryMocks = terminalGeometryMocks()
 
 beforeEach(resetTerminalSessionHarness)
 
@@ -669,67 +667,80 @@ describe('TerminalSession attachment and presentation', () => {
     expect(host.querySelector('.goblin-managed-terminal-frame')).toBeNull()
   })
 
-  test('disposes the observer and aborts xterm creation during font preload', async () => {
-    const preload = Promise.withResolvers<void>()
-    geometryMocks.preloadTerminalFont.mockReturnValueOnce(preload.promise)
+  test('waits for the font before creating xterm and sending attach', async () => {
+    const pendingFont = Promise.withResolvers<void>()
+    vi.mocked(loadTerminalFont).mockReturnValueOnce(pendingFont.promise)
     const host = createTerminalHost()
     const session = new TerminalSession(descriptor, vi.fn())
     hydrateManagedSession(session)
 
     session.attach(host)
-    await flushTerminalStart()
-    const observer = MockResizeObserver.instances[0]
-    if (!observer) throw new Error('expected resize observer')
-
-    session.dispose()
-    preload.resolve()
-    await flushTerminalStart()
-
-    expect(observer.disconnect).toHaveBeenCalledOnce()
+    expect(session.snapshot().presentationPendingOperation).toBe('font-load')
     expect(xtermMocks.terminals).toHaveLength(0)
+    expect(terminalCalls.attach).not.toHaveBeenCalled()
+    pendingFont.resolve()
+    await flushTerminalStart()
+
+    expect(xtermMocks.terminals[0]?.options.fontFamily).toBe("'Goblin Mono', monospace")
+    expect(terminalCalls.attach).toHaveBeenCalledOnce()
+    expect(session.isVisible()).toBe(true)
   })
 
-  test('does not dispatch attach after the view detaches during font preload', async () => {
-    const preload = Promise.withResolvers<void>()
-    geometryMocks.preloadTerminalFont.mockReturnValueOnce(preload.promise)
-    const host = createTerminalHost()
+  test.each([
+    { role: 'unowned', terminalRuntimeGeneration: 0, phase: 'opening', controllerStatus: 'none', canonicalSize: null },
+    {
+      role: 'controller',
+      terminalRuntimeGeneration: 1,
+      phase: 'open',
+      controllerStatus: 'connected',
+      canonicalSize: { cols: 100, rows: 30 },
+    },
+  ] as const)('keeps a $role font timeout failed until explicit retry across metadata updates', async (hydration) => {
+    const toastError = vi.spyOn(toast, 'error').mockImplementation(() => 'test-toast')
+    vi.mocked(loadTerminalFont).mockRejectedValueOnce(new TerminalFontLoadError('terminal.font-load-timeout', {}))
     const session = new TerminalSession(descriptor, vi.fn())
-    hydrateManagedSession(session)
+    hydrateManagedSession(session, hydration)
 
-    session.attach(host)
-    await waitForMicrotaskCondition(() => geometryMocks.preloadTerminalFont.mock.calls.length === 1)
-    session.detach(host)
-    preload.resolve()
+    session.attach(createTerminalHost())
     await flushTerminalStart()
 
     expect(terminalCalls.attach).not.toHaveBeenCalled()
-    expect(terminalCalls.restart).not.toHaveBeenCalled()
     expect(xtermMocks.terminals).toHaveLength(0)
-    expect(host.querySelector('.goblin-managed-terminal-frame')).toBeNull()
+    expect(session.snapshot().presentationRecovery).toBe('failed')
+    expect(toastError).toHaveBeenCalledExactlyOnceWith(translate('terminal.font-load-timeout'), {
+      id: 'terminal-font-load',
+    })
+
+    hydrateManagedSession(session, { ...hydration, canonicalTitle: 'Updated title' })
+    await flushTerminalStart()
+    expect(session.snapshot()).toMatchObject({ canonicalTitle: 'Updated title', presentationRecovery: 'failed' })
+    expect(loadTerminalFont).toHaveBeenCalledOnce()
+    expect(terminalCalls.attach).not.toHaveBeenCalled()
+
+    expect(session.retryPresentation()).toBe(true)
+    await flushTerminalStart()
+    expect(terminalCalls.attach).toHaveBeenCalledOnce()
+    expect(session.isVisible()).toBe(true)
   })
 
-  test('remeasures without refreshing or scrolling after fonts finish loading', async () => {
-    const { term } = await startOpenControllerSession()
-    const fitAddon = xtermMocks.fitAddons[0]!
-    term.refresh.mockClear()
-    term.scrollToBottom.mockClear()
-    fitAddon.proposeDimensions.mockClear()
+  test.each(['resolves', 'rejects'])('keeps a detached view closed when its font promise %s', async (outcome) => {
+    const toastError = vi.spyOn(toast, 'error').mockImplementation(() => 'test-toast')
+    const pendingFont = Promise.withResolvers<void>()
+    vi.mocked(loadTerminalFont).mockReturnValueOnce(pendingFont.promise)
+    const session = new TerminalSession(descriptor, vi.fn())
+    hydrateManagedSession(session)
+    const host = createTerminalHost()
 
-    mockFonts.resolveReady()
-    await flushFontRefit()
+    session.attach(host)
+    session.detach(host)
+    if (outcome === 'rejects') pendingFont.reject(new TerminalFontLoadError('terminal.font-load-timeout', {}))
+    else pendingFont.resolve()
+    await flushTerminalStart()
 
-    expect(fitAddon.proposeDimensions).toHaveBeenCalled()
-    expect(term.refresh).not.toHaveBeenCalled()
-    expect(term.scrollToBottom).not.toHaveBeenCalled()
-
-    fitAddon.proposeDimensions.mockClear()
-
-    mockFonts.emitLoadingDone()
-    await flushFontRefit()
-
-    expect(fitAddon.proposeDimensions).toHaveBeenCalled()
-    expect(term.refresh).not.toHaveBeenCalled()
-    expect(term.scrollToBottom).not.toHaveBeenCalled()
+    expect(terminalCalls.attach).not.toHaveBeenCalled()
+    expect(xtermMocks.terminals).toHaveLength(0)
+    expect(host.querySelector('.goblin-managed-terminal-frame')).toBeNull()
+    expect(toastError).not.toHaveBeenCalled()
   })
 
   test('does not resize or scroll the discarded xterm when attach resolves as viewer', async () => {

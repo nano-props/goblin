@@ -13,7 +13,6 @@ import {
   restartResult,
   startSessionWithProgress,
   terminalCalls,
-  terminalGeometryMocks,
   terminalRect,
   terminalXtermMocks,
 } from '#/web/test-utils/terminal-session.ts'
@@ -25,7 +24,6 @@ import { ClientRealtimeRequestError } from '#/web/realtime/client-realtime-reque
 import { terminalHasKeyboardFocus } from '#/web/terminal/focus.ts'
 
 const xtermMocks = terminalXtermMocks()
-const geometryMocks = terminalGeometryMocks()
 
 beforeEach(resetTerminalSessionHarness)
 

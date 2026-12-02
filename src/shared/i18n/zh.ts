@@ -349,6 +349,8 @@ export const zh: Record<DictKey, string> = {
   'terminal.restarting': '正在重启终端…',
   'terminal.restoring': '正在恢复终端…',
   'terminal.loading-font': '正在加载终端字体…',
+  'terminal.font-load-failed': '无法加载终端字体，请重试。',
+  'terminal.font-load-timeout': '加载终端字体超时，请重试。',
   'terminal.syncing-session': '正在同步终端会话…',
   'terminal.loading-content': '正在加载终端内容…',
   'terminal.rendering': '正在渲染终端…',

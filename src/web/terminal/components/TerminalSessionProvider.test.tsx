@@ -10,6 +10,7 @@ import type {
   TerminalTitleEvent,
 } from '#/shared/terminal-types.ts'
 import { workspaceIdForTest } from '#/test-utils/workspace-id.ts'
+import { terminalSessionProviderLog } from '#/web/logger.ts'
 import { readTerminalSessionCommandBridge } from '#/web/terminal/components/terminal-session-command-bridge.ts'
 import {
   EMPTY_TERMINAL_FILESYSTEM_TARGET_SNAPSHOT,
@@ -71,7 +72,7 @@ const projection = vi.hoisted(() => ({
   retryPresentation: vi.fn(),
 }))
 
-const geometryMocks = vi.hoisted(() => ({ preloadTerminalFont: vi.fn().mockResolvedValue(undefined) }))
+const fontMocks = vi.hoisted(() => ({ loadTerminalFont: vi.fn(async () => {}) }))
 const runtimeMembershipIndex = vi.hoisted<TerminalRuntimeMembershipIndex>(() => new Map())
 
 type RealtimeListeners = {
@@ -136,7 +137,7 @@ vi.mock('#/web/terminal/components/terminal-runtime-membership-index.ts', async 
   }
 })
 
-vi.mock('#/web/terminal/components/terminal-font.ts', () => geometryMocks)
+vi.mock('#/web/terminal/components/terminal-font.ts', () => fontMocks)
 
 vi.mock('#/web/terminal/client-facade.ts', () => ({
   terminalClient: {
@@ -246,9 +247,14 @@ describe('TerminalSessionProvider', () => {
     result.unmount()
   })
 
-  test('prewarms the terminal font on mount', () => {
+  test('logs a warning when the background font preload fails', async () => {
+    const error = new Error('Font load failed')
+    const warn = vi.spyOn(terminalSessionProviderLog, 'warn')
+    fontMocks.loadTerminalFont.mockRejectedValueOnce(error)
     const result = renderProvider()
-    expect(geometryMocks.preloadTerminalFont).toHaveBeenCalledTimes(1)
+    await flushTestUpdates(() => {})
+    expect(fontMocks.loadTerminalFont).toHaveBeenCalledTimes(1)
+    expect(warn).toHaveBeenCalledExactlyOnceWith('terminal font preload failed', { error })
     result.unmount()
   })
 
