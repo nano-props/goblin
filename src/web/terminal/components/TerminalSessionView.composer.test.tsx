@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { fireEvent, within } from '@testing-library/vue'
+import { fireEvent, screen, within } from '@testing-library/vue'
 import { flushTestUpdates } from '#/test-utils/render.tsx'
 import { userEvent } from '@testing-library/user-event'
 import { describe, expect, test, vi } from 'vitest'
@@ -42,8 +42,7 @@ async function copyContent(container: HTMLElement): Promise<void> {
   await flushTestUpdates(() => buttonByLabel(container, 'terminal.composer-open').click())
   await flushTestUpdates(() => buttonByLabel(container, 'terminal.composer-show-keys').click())
   await flushTestUpdates(() => buttonByLabel(container, 'terminal.composer-more').click())
-  const menu = document.querySelector<HTMLElement>('[data-slot="popover-content"]')
-  if (!menu) throw new Error('expected open Composer menu')
+  const menu = await screen.findByRole('dialog', { name: 'terminal.composer-more' })
   await flushTestUpdates(() => within(menu).getByRole('button', { name: 'terminal.composer-copy-content' }).click())
 }
 
@@ -405,8 +404,7 @@ describe('TerminalSessionView composer', () => {
       const textarea = await openComposerInput(rendered.container)
       await fireEvent.update(textarea, 'git status')
       await user.click(buttonByLabel(rendered.container, 'terminal.composer-more'))
-      const menu = document.querySelector<HTMLElement>('[data-slot="popover-content"]')
-      if (!menu) throw new Error('expected open Composer menu')
+      const menu = await screen.findByRole('dialog', { name: 'terminal.composer-more' })
       await user.click(within(menu).getByRole('button', { name: 'terminal.composer-send-only' }))
 
       expect(sendComposerText).toHaveBeenCalledWith('term-111111111111111111111', 'git status')
@@ -447,11 +445,8 @@ describe('TerminalSessionView composer', () => {
       await fireEvent.update(textarea, 'cat ')
       textarea.setSelectionRange(4, 4)
       await flushTestUpdates(() => fireEvent.click(moreButton))
-      const popoverContent = document.querySelector<HTMLElement>('[data-slot="popover-content"]')
-      const uploadItem = popoverContent
-        ? within(popoverContent).getByRole('button', { name: 'terminal.composer-upload-files' })
-        : null
-      if (!uploadItem) throw new Error('expected composer upload action')
+      const menu = await screen.findByRole('dialog', { name: 'terminal.composer-more' })
+      const uploadItem = within(menu).getByRole('button', { name: 'terminal.composer-upload-files' })
       await flushTestUpdates(() => uploadItem.click())
 
       const file = new File(['content'], 'notes.txt', { type: 'text/plain' })
@@ -549,8 +544,7 @@ describe('TerminalSessionView composer', () => {
       const textarea = await openComposerInput(rendered.container)
       await fireEvent.update(textarea, 'cat existing.txt')
       await flushTestUpdates(() => buttonByLabel(rendered.container, 'terminal.composer-more').click())
-      const menu = document.querySelector<HTMLElement>('[data-slot="popover-content"]')
-      if (!menu) throw new Error('expected open Composer menu')
+      const menu = await screen.findByRole('dialog', { name: 'terminal.composer-more' })
 
       expect(within(menu).queryByRole('button', { name: 'terminal.composer-upload-files' })).toBeNull()
       expect(rendered.container.querySelector('input[type="file"]')).toBeNull()

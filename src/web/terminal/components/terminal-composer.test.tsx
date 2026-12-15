@@ -34,6 +34,8 @@ const LABELS: TerminalComposerLabels = {
   ctrlD: 'Ctrl+D',
 }
 
+const MORE_MENU = { name: LABELS.more }
+
 function render(
   props: {
     onVirtualKey?: (key: TerminalVirtualKey) => void
@@ -122,15 +124,16 @@ async function showInput(container: HTMLElement): Promise<void> {
   if (button) await flushTestUpdates(() => button.click())
 }
 
-async function openMoreMenu(container: HTMLElement): Promise<void> {
+async function openMoreMenu(container: HTMLElement): Promise<HTMLElement> {
   const more = buttonByAccessibleName(container, LABELS.more)
   more.focus()
   await flushTestUpdates(() => more.click())
+  return screen.findByRole('dialog', MORE_MENU)
 }
 
 async function requestFileUpload(container: HTMLElement): Promise<void> {
-  await openMoreMenu(container)
-  await flushTestUpdates(() => menuItemByText(LABELS.uploadFiles).click())
+  const menu = await openMoreMenu(container)
+  await flushTestUpdates(() => buttonByAccessibleName(menu, LABELS.uploadFiles).click())
 }
 
 async function changeAndFlush(element: Element, init?: Parameters<typeof fireEvent.change>[1]): Promise<boolean> {
@@ -161,10 +164,9 @@ function mockTextAreaScrollHeight(value: number): () => void {
   }
 }
 
-function menuItemByText(text: string) {
-  const content = document.querySelector<HTMLElement>('[data-slot="popover-content"]')
-  if (!content) throw new Error('expected open composer menu')
-  return within(content).getByRole('button', { name: text })
+async function findMoreMenuButton(name: string) {
+  const menu = await screen.findByRole('dialog', MORE_MENU)
+  return buttonByAccessibleName(menu, name)
 }
 
 const ExpandedComposerForTest = defineComponent<{
@@ -451,8 +453,8 @@ describe('TerminalComposer', () => {
     expect(surface?.hasAttribute('inert')).toBe(false)
     expect(container.querySelector('textarea')).not.toBeNull()
 
-    await openMoreMenu(container)
-    await flushTestUpdates(() => menuItemByText(LABELS.close).click())
+    const menu = await openMoreMenu(container)
+    await flushTestUpdates(() => buttonByAccessibleName(menu, LABELS.close).click())
     expect(surface?.getAttribute('aria-hidden')).toBe('true')
     expect(surface?.hasAttribute('inert')).toBe(true)
     expect(container.querySelector('textarea')).not.toBeNull()
@@ -799,8 +801,8 @@ describe('TerminalComposer', () => {
     expect(textarea.value).toBe('cat ')
     await keyDownAndFlush(textarea, { key: 'Enter' })
     expect(onSubmitText).not.toHaveBeenCalled()
-    await openMoreMenu(container)
-    expect(menuItemByText(LABELS.sendOnly).hasAttribute('disabled')).toBe(true)
+    const menu = await openMoreMenu(container)
+    expect(buttonByAccessibleName(menu, LABELS.sendOnly).hasAttribute('disabled')).toBe(true)
 
     await flushTestUpdates(async () => resolution.resolve("'/tmp/notes.txt'"))
 
@@ -825,10 +827,7 @@ describe('TerminalComposer', () => {
     async (_availability, canUploadFiles, labels) => {
       const { container } = render({ canUploadFiles })
       await expand(container)
-      await openMoreMenu(container)
-
-      const menu = document.querySelector<HTMLElement>('[data-slot="popover-content"]')
-      if (!menu) throw new Error('expected Composer menu')
+      const menu = await openMoreMenu(container)
       expectComposerMenuLayout(menu, labels)
     },
   )
@@ -843,7 +842,7 @@ describe('TerminalComposer', () => {
     await changeAndFlush(input, { target: { value: 'git status' } })
 
     await user.click(buttonByAccessibleName(container, LABELS.more))
-    await user.click(menuItemByText(LABELS.sendOnly))
+    await user.click(await findMoreMenuButton(LABELS.sendOnly))
 
     expect(onSendText).toHaveBeenNthCalledWith(1, 'git status')
     expect(onSubmitText).not.toHaveBeenCalled()
@@ -851,7 +850,7 @@ describe('TerminalComposer', () => {
     expect(document.activeElement).toBe(input)
 
     await user.click(buttonByAccessibleName(container, LABELS.more))
-    await user.click(menuItemByText(LABELS.sendOnly))
+    await user.click(await findMoreMenuButton(LABELS.sendOnly))
 
     expect(onSendText).toHaveBeenNthCalledWith(2, 'git status')
     await vi.waitFor(() => expect(input.value).toBe(''))
@@ -861,9 +860,9 @@ describe('TerminalComposer', () => {
   test('disables Send for an empty draft', async () => {
     const { container } = render()
     await expand(container)
-    await openMoreMenu(container)
+    const menu = await openMoreMenu(container)
 
-    expect(menuItemByText(LABELS.sendOnly).hasAttribute('disabled')).toBe(true)
+    expect(buttonByAccessibleName(menu, LABELS.sendOnly).hasAttribute('disabled')).toBe(true)
   })
 
   test('pointer More and copy actions preserve the focused Composer input', async () => {
@@ -880,11 +879,11 @@ describe('TerminalComposer', () => {
     await user.click(more)
     expect(document.activeElement).toBe(input)
 
-    const copy = menuItemByText(LABELS.copyContent)
+    const copy = await findMoreMenuButton(LABELS.copyContent)
     await user.click(copy)
 
     expect(onCopyContent).toHaveBeenCalledOnce()
-    expect(document.querySelector('[data-slot="popover-content"]')).toBeNull()
+    expect(screen.queryByRole('dialog', MORE_MENU)).toBeNull()
     expect(document.activeElement).toBe(input)
   })
 
@@ -900,7 +899,7 @@ describe('TerminalComposer', () => {
     const more = buttonByAccessibleName(container, LABELS.more)
     expect(fireEvent.mouseDown(more)).toBe(false)
     await user.click(more)
-    const upload = menuItemByText(LABELS.uploadFiles)
+    const upload = await findMoreMenuButton(LABELS.uploadFiles)
     await user.click(upload)
 
     expect(openFilePicker).toHaveBeenCalledOnce()
@@ -916,7 +915,7 @@ describe('TerminalComposer', () => {
 
     const more = buttonByAccessibleName(container, LABELS.more)
     await user.click(more)
-    const close = menuItemByText(LABELS.close)
+    const close = await findMoreMenuButton(LABELS.close)
     await user.click(close)
 
     const trigger = buttonByAccessibleName(container, LABELS.open)
@@ -934,10 +933,10 @@ describe('TerminalComposer', () => {
 
     const more = buttonByAccessibleName(container, LABELS.more)
     await user.click(more)
-    await user.click(menuItemByText(LABELS.close))
+    await user.click(await findMoreMenuButton(LABELS.close))
 
     expect(container.querySelector('.goblin-terminal-composer')?.getAttribute('data-expanded')).toBe('true')
-    expect(document.querySelector('[data-slot="popover-content"]')).toBeNull()
+    expect(screen.queryByRole('dialog', MORE_MENU)).toBeNull()
     expect(document.activeElement).toBe(input)
   })
 
@@ -1010,10 +1009,8 @@ describe('TerminalComposer', () => {
       [LABELS.ctrlC, 'interrupt'],
       [LABELS.ctrlD, 'eof'],
     ] as const) {
-      await openMoreMenu(container)
+      const menu = await openMoreMenu(container)
       if (key === 'backspace') {
-        const menu = document.querySelector<HTMLElement>('[data-slot="popover-content"]')
-        if (!menu) throw new Error('expected Composer menu')
         expect(
           Array.from(menu.querySelectorAll('[data-terminal-composer-keycap]')).map((keycap) => keycap.textContent),
         ).toEqual(['Esc', '^L', '^C', '^D'])
@@ -1023,14 +1020,14 @@ describe('TerminalComposer', () => {
         expect(within(menu).queryByRole('button', { name: LABELS.tab })).toBeNull()
         expectComposerMenuLayout(menu, [LABELS.copyContent, ...optionalKeyLabels, LABELS.close])
       }
-      await flushTestUpdates(() => menuItemByText(label).click())
+      await flushTestUpdates(() => buttonByAccessibleName(menu, label).click())
       expect(onVirtualKey).toHaveBeenLastCalledWith(key)
-      expect(document.querySelector('[data-slot="popover-content"]')).toBeNull()
+      expect(screen.queryByRole('dialog', MORE_MENU)).toBeNull()
       expect(document.activeElement).toBe(more)
     }
 
-    await openMoreMenu(container)
-    await flushTestUpdates(() => menuItemByText(LABELS.copyContent).click())
+    const menu = await openMoreMenu(container)
+    await flushTestUpdates(() => buttonByAccessibleName(menu, LABELS.copyContent).click())
     expect(onCopyContent).toHaveBeenCalledOnce()
     expect(onVirtualKey).not.toHaveBeenCalledWith('copy-content')
   })
@@ -1074,8 +1071,8 @@ describe('TerminalComposer', () => {
     const { container } = render()
     await expand(container)
     await flushTestUpdates(() => buttonByAccessibleName(container, LABELS.showKeys).click())
-    await openMoreMenu(container)
-    await flushTestUpdates(() => menuItemByText(LABELS.close).click())
+    const menu = await openMoreMenu(container)
+    await flushTestUpdates(() => buttonByAccessibleName(menu, LABELS.close).click())
     await vi.waitFor(() =>
       expect(buttonByAccessibleName(container, LABELS.open).getAttribute('aria-expanded')).toBe('false'),
     )
@@ -1109,7 +1106,7 @@ describe('TerminalComposer', () => {
 
     await user.click(input)
 
-    expect(document.querySelector('[data-slot="popover-content"]')).toBeNull()
+    expect(screen.queryByRole('dialog', MORE_MENU)).toBeNull()
     expect(document.activeElement).toBe(input)
   })
 
@@ -1123,7 +1120,7 @@ describe('TerminalComposer', () => {
 
     await user.keyboard('{Escape}')
 
-    expect(document.querySelector('[data-slot="popover-content"]')).toBeNull()
+    expect(screen.queryByRole('dialog', MORE_MENU)).toBeNull()
     expect(document.activeElement).toBe(more)
   })
 })

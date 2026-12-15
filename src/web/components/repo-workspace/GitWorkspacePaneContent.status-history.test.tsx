@@ -29,7 +29,7 @@ import { GitWorkspacePaneContent } from '#/web/components/repo-workspace/GitWork
 import { TerminalSessionReadScope } from '#/web/terminal/components/terminal-session-context.ts'
 import { workspacesStore } from '#/web/stores/workspaces/store.ts'
 import { runCloseWorkspacePaneTabCommand } from '#/web/commands/workspace-commands.ts'
-import { useFakeTimers } from '#/test-utils/timers.ts'
+import { advanceTimersAndFlush, useFakeTimers } from '#/test-utils/timers.ts'
 import { getCurrentGitWorkspacePanePresentation as buildGitWorkspacePanePresentation } from '#/web/components/repo-workspace/model.ts'
 import { observeWorkspacePaneRouteForTest } from '#/web/test-utils/workspace-pane-navigation.ts'
 import { workspacePaneTabOpener } from '#/web/workspace-pane/workspace-pane-tab-opener.ts'
@@ -114,7 +114,7 @@ describe('GitWorkspacePaneContent status-history', () => {
     expect(onCopyPatch).toHaveBeenCalledTimes(1)
   })
 
-  test('flashes the check affordance when copy patch onSelect resolves to true, then reverts', async () => {
+  test('shows copy success for 1500 ms after the copy is accepted', async () => {
     useFakeTimers()
     const worktreePath = '/tmp/copy-success-worktree'
     const repo = seedRepoWithReadModelForTest({
@@ -140,7 +140,7 @@ describe('GitWorkspacePaneContent status-history', () => {
     const detail = getTestGitWorkspacePanePresentation(gitWorkspacePaneProjection(repo))
     const onCopyPatch = vi.fn().mockResolvedValue(true)
 
-    const { container } = renderInJsdom(
+    renderInJsdom(
       <TerminalSessionReadScope value={emptyTerminalReadContext}>
         <BranchActionSurfaceProvider
           value={branchActionSurfaceWithCopyPatch({
@@ -160,24 +160,14 @@ describe('GitWorkspacePaneContent status-history', () => {
       </TerminalSessionReadScope>,
     )
 
-    const copyButton = container.querySelector<HTMLButtonElement>('button[aria-label="status.copy-patch-title"]')!
-    expect(copyButton).not.toBeNull()
+    const copyButton = screen.getByRole('button', { name: 'status.copy-patch-title' })
+    await flushTestUpdates(() => copyButton.click())
 
-    await flushTestUpdates(async () => {
-      copyButton.click()
-      await Promise.resolve()
-    })
-
-    // After success, the tooltip stays open and the label flips to
-    // status.copy-patch-success. Reka renders the tooltip into a
-    // portal under document.body, so check the whole document.
-    expect(document.body.textContent).toContain('status.copy-patch-success')
-
-    await flushTestUpdates(() => {
-      vi.advanceTimersByTime(1500)
-    })
-
-    expect(document.body.textContent).not.toContain('status.copy-patch-success')
+    expect(copyButton.getAttribute('aria-label')).toBe('status.copy-patch-success')
+    await advanceTimersAndFlush(1499)
+    expect(copyButton.getAttribute('aria-label')).toBe('status.copy-patch-success')
+    await advanceTimersAndFlush(1)
+    expect(copyButton.getAttribute('aria-label')).toBe('status.copy-patch-title')
   })
 
   test('does not render the changes row in the status tab when the worktree is clean', async () => {

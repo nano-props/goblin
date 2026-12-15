@@ -250,7 +250,7 @@ describe('GitWorkspaceNavigatorView', () => {
     const worktreeMenu = worktreeRow?.querySelector<HTMLButtonElement>('[data-action-popover-trigger]')
     if (!worktreeMenu) throw new Error('missing worktree action menu')
     await fireEvent.click(worktreeMenu)
-    await fireEvent.click(screen.getByRole('button', { name: 'tab.changes' }))
+    await fireEvent.click(await screen.findByRole('button', { name: 'tab.changes' }))
 
     expect(mocks.dispatchShowWorkspacePaneTargetStaticTabAction).toHaveBeenCalledOnce()
     expect(mocks.dispatchShowWorkspacePaneTargetStaticTabAction).toHaveBeenCalledWith(

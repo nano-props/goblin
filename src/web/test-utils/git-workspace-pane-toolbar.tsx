@@ -5,6 +5,7 @@ import {
   createRepoWorktreeSnapshotForTest,
 } from '#/web/test-utils/repo-store.ts'
 import { flushTestUpdates } from '#/test-utils/render.tsx'
+import { screen } from '@testing-library/vue'
 import { defineComponent } from 'vue'
 import type { VNode } from 'vue'
 import type { ComponentProps } from 'vue-component-type-helpers'
@@ -573,6 +574,7 @@ export async function openPopover(trigger: HTMLButtonElement) {
     trigger.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }))
     trigger.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0 }))
   })
+  await screen.findByRole('dialog')
 }
 
 export function closeButtonFor(container: HTMLElement, identity: string): HTMLElement | null {
