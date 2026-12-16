@@ -1,8 +1,5 @@
-import {
-  REMOTE_DIAGNOSTIC_CATEGORIES,
-  type RemoteDiagnosticsResult,
-  type RemoteWorkspaceTarget,
-} from '#/shared/remote-workspace.ts'
+import { REMOTE_DIAGNOSTIC_CATEGORIES, type RemoteDiagnosticsResult } from '#/shared/remote-workspace.ts'
+
 const SSH_SETTINGS_REASONS = new Set([
   'error.ssh-config-changed',
   'workspace-picker.open-remote-home-unavailable',
@@ -45,8 +42,4 @@ export function failedDiagnosticsCategory(diagnostics: RemoteDiagnosticsResult |
     diagnostics.message ??
     null
   )
-}
-
-export function remoteSshCommand(target: Pick<RemoteWorkspaceTarget, 'alias'>): string {
-  return `ssh ${target.alias}`
 }

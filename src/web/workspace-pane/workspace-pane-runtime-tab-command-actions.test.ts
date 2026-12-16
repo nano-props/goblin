@@ -30,7 +30,6 @@ import {
   runWorkspacePaneAction,
 } from '#/web/workspace-pane/workspace-pane-action-queue.ts'
 import { workspacePaneRuntimeTabCommandContext } from '#/web/workspace-pane/workspace-pane-runtime-tab-command-context.ts'
-import { gitWorktreePaneFilesystemTarget } from '#/web/workspace-pane/workspace-pane-filesystem-target.ts'
 import { canonicalWorkspaceLocator } from '#/shared/workspace-locator.ts'
 import {
   captureWorkspacePaneActiveTabIdentity,

@@ -1,15 +1,12 @@
 import { describe, expect, test, vi } from 'vitest'
 import { createPtyHandle } from '#/server/terminal/pty-supervisor.ts'
 import { TerminalSessionManager } from '#/server/terminal/terminal-session-manager.ts'
-import { terminalSessionRuntimeScope } from '#/server/terminal/terminal-session-scope.ts'
 
 const EXPECTED_TERMINAL_SESSION_CAPACITY = 1024
 import { testPhysicalWorktreeExecutionCapability } from '#/server/test-utils/physical-worktree-identity.ts'
 import { flushMicrotasks } from '#/test-utils/microtasks.ts'
 import {
-  BRANCH_NAME,
   CLIENT_ID,
-  LINKED_WORKTREE_TARGET,
   SCOPE,
   TERMINAL_SESSION_ID,
   USER_ID,

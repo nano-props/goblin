@@ -1,6 +1,5 @@
-import type { WorkspaceSessionEntry } from '#/shared/remote-workspace.ts'
 import type { WorkspaceSettingsEntry } from '#/shared/workspace-settings.ts'
-import type { RuntimeRecentWorkspacesState, RuntimeSettingsSnapshot, SettingsSnapshot } from '#/shared/api-types.ts'
+import type { RuntimeSettingsSnapshot, SettingsSnapshot } from '#/shared/api-types.ts'
 import type { UserSettings } from '#/shared/settings.ts'
 
 export function buildRuntimeSettingsSnapshot(input: { prefs: UserSettings }): RuntimeSettingsSnapshot {
@@ -14,24 +13,14 @@ export function buildRuntimeSettingsSnapshot(input: { prefs: UserSettings }): Ru
   }
 }
 
-export function buildRuntimeRecentWorkspacesState(input: {
-  recentWorkspaces: WorkspaceSessionEntry[]
-}): RuntimeRecentWorkspacesState {
-  return {
-    recentWorkspaces: input.recentWorkspaces,
-  }
-}
-
 export function buildSettingsSnapshot(input: {
   prefs: UserSettings
-  recentWorkspaces: WorkspaceSessionEntry[]
   workspaceSettings: WorkspaceSettingsEntry[]
 }): SettingsSnapshot {
   return {
     ...buildRuntimeSettingsSnapshot({
       prefs: input.prefs,
     }),
-    ...buildRuntimeRecentWorkspacesState({ recentWorkspaces: input.recentWorkspaces }),
     workspaceSettings: input.workspaceSettings,
   }
 }

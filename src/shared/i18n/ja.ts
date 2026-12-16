@@ -154,7 +154,6 @@ export const ja: Record<DictKey, string> = {
   'workspace-route.not-found-title': 'ワークスペースが見つかりません',
 
   // ---- Drag and drop -----------------------------------------------------
-  'workspace-picker.recent-save-failed': 'ワークスペースは開きましたが、最近使った項目は更新されませんでした',
 
   // ---- Workspace pane tabs ------------------------------------------------
   'workspace.dashboard': 'ダッシュボード',

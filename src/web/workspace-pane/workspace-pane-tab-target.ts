@@ -17,7 +17,6 @@ import { getRepoSnapshotQueryData } from '#/web/repos/query-cache.ts'
 import { readWorkspacePaneRuntimeTabTargetProjection } from '#/web/workspace-pane/workspace-pane-runtime-tab-target-projection.ts'
 import { workspacePaneTabsInteractionBlockedForTarget } from '#/web/workspace-pane/workspace-pane-tabs-commit.ts'
 import {
-  requiredGitWorkspacePaneTabsTarget,
   type GitBranchWorkspacePaneTabsTarget,
   type GitWorktreeWorkspacePaneTabsTarget,
   type WorkspacePaneTabsTarget,
@@ -261,11 +260,6 @@ export function workspacePaneRouteNavigationBlockedForBranch(workspaceId: Worksp
   if (!branchModel) return false
   const branch = branchModel.branches.find((candidate) => candidate.name === branchName)
   if (!branch) return false
-  const paneTarget = requiredGitWorkspacePaneTabsTarget(
-    workspace.id,
-    branchName,
-    repoWorktreeForBranch(branchModel.worktrees, branchName)?.path ?? null,
-  )
   const location = workspacePaneLocationForBranch(
     workspace.id,
     workspace.workspaceRuntimeId,

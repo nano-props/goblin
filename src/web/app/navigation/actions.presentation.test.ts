@@ -12,11 +12,7 @@ import type { WorkspaceNavigationHistoryEntry } from '#/web/stores/workspaces/ty
 import { workspacePaneRuntimeTabEntry, workspacePaneStaticTabEntry } from '#/shared/workspace-pane.ts'
 import { preferredWorkspacePaneTabForTarget } from '#/web/stores/workspaces/workspace-pane-preferences.ts'
 import { appQueryClient } from '#/web/app/query-client.ts'
-import {
-  getRepoSnapshotQueryData,
-  setRepoSnapshotQueryData,
-  setRepoWorktreeStatusQueryData,
-} from '#/web/repos/query-cache.ts'
+import { getRepoSnapshotQueryData, setRepoSnapshotQueryData } from '#/web/repos/query-cache.ts'
 import { workspacePaneTabsQueryKey } from '#/web/workspace-pane/workspace-pane-tabs-query.ts'
 import { repoSnapshotQueryKey } from '#/web/repos/query-keys.ts'
 import {

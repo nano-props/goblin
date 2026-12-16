@@ -19,7 +19,6 @@ import {
   WORKTREE_PATH,
 } from '#/web/test-utils/workspace-pane-tab-model.ts'
 import { workspacePaneStaticTabEntry } from '#/shared/workspace-pane.ts'
-import { requiredGitWorkspacePaneTabsTarget } from '#/shared/workspace-pane-tabs-target.ts'
 import { workspaceIdForTest } from '#/test-utils/workspace-id.ts'
 import type { GitHead } from '#/shared/git-head.ts'
 import {

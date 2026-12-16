@@ -1,6 +1,5 @@
 import { describe, expect, test, vi } from 'vitest'
 import { createTerminalSessionEnsurer } from '#/server/terminal/terminal-session-ensurer.ts'
-import { createTerminalSessionCreateProvider } from '#/server/terminal/terminal-session-create-provider.ts'
 import { createPhysicalWorktreeOperationCoordinator } from '#/server/worktree-removal/physical-worktree-operation-coordinator.ts'
 import {
   physicalWorktreeExecutionBinding,
@@ -62,20 +61,16 @@ describe('physical worktree capability boundaries', () => {
     )
   })
 
-  test('rejects a structurally forged capability even with an active matching permit', async () => {
+  test('rejects a structurally forged capability', async () => {
     const identity = testPhysicalWorktreeIdentity('/repo/worktree')
     const forged = Object.freeze({ identity }) as PhysicalWorktreeExecutionCapability
     const worktreeOperations = createPhysicalWorktreeOperationCoordinator()
-    const createAdmitted = vi.fn()
-    const provider = createTerminalSessionCreateProvider({
-      sessionService: { createAdmitted },
-      worktreeOperations,
-    })
 
-    await expect(worktreeOperations.runOperation(forged, async () => null)).rejects.toThrow(
+    const operation = vi.fn(async () => null)
+    await expect(worktreeOperations.runOperation(forged, operation)).rejects.toThrow(
       'error.invalid-worktree-capability',
     )
-    expect(createAdmitted).not.toHaveBeenCalled()
+    expect(operation).not.toHaveBeenCalled()
   })
 })
 

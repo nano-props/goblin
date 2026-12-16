@@ -93,7 +93,7 @@ describe('WorkspacePane status presentation', () => {
   })
 
   test('can render after the repo appears without changing hook order', async () => {
-    const { container } = render(
+    render(
       <VueQueryClientScope client={appQueryClient}>
         <AppNavigationProvider value={navigation}>
           <TerminalSessionCommandScope value={terminalCommandContext}>
@@ -114,7 +114,7 @@ describe('WorkspacePane status presentation', () => {
   test('keeps the workspace tab strip mounted and restores scroll position by branch', async () => {
     const branchA = createBranchSnapshot('feature/a')
     const branchB = createBranchSnapshot('feature/b')
-    const repo = seedRepoWithReadModelForTest({
+    seedRepoWithReadModelForTest({
       id: REPO_ID,
       branchSnapshots: [branchA, branchB],
       worktrees: [

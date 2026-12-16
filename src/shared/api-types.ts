@@ -80,10 +80,6 @@ export interface RuntimeSettingsSnapshot extends UserSettings {}
 
 export type RepoLogResponse = LogEntry[] | { ok: false; message: string }
 
-export interface RuntimeRecentWorkspacesState {
-  recentWorkspaces: WorkspaceSessionEntry[]
-}
-
 export interface WorkspaceRuntimeEntry {
   workspaceId: WorkspaceId
   workspaceRuntimeId: string
@@ -155,8 +151,7 @@ export interface WorkspaceSettingsState {
   workspaceSettings: WorkspaceSettingsEntry[]
 }
 
-export interface SettingsSnapshot
-  extends RuntimeSettingsSnapshot, RuntimeRecentWorkspacesState, WorkspaceSettingsState {}
+export interface SettingsSnapshot extends RuntimeSettingsSnapshot, WorkspaceSettingsState {}
 
 export interface GitHubCliState {
   available: boolean

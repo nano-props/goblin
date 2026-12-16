@@ -286,7 +286,6 @@ export const GITHUB_CLI_REFRESH_SCHEMA = v.object({
 
 export const SETTINGS_PROCEDURE_SCHEMAS = {
   fetchInterval: v.strictObject({ sec: FetchIntervalSecSchema }),
-  recentWorkspacesAdd: v.object({ workspace: WorkspaceSessionEntrySchema }),
   // Body for `POST /api/settings/workspace-external-app-recent`. The
   // server re-validates that targetKey is canonical and belongs to
   // workspaceId before touching disk.

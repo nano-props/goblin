@@ -41,16 +41,11 @@ export type RepoEvent =
 /** A successful open carries the confirmed identity needed for activation.
  *  An uncertain open carries no partial identity: callers must stop automation,
  *  while already-established authoritative facts remain in the workspace store. */
-export type OpenWorkspacePostOpenError =
-  | { kind: 'recent-workspace'; message: string }
-  | { kind: 'operation-outcome-uncertain'; message: 'error.operation-outcome-uncertain' }
-
 export type OpenWorkspaceFailure =
   | { ok: false; kind: 'uncertain'; message: 'error.operation-outcome-uncertain' }
   | { ok: false; kind: 'failed'; message: string }
 
-export type OpenWorkspaceResult =
-  { ok: true; workspaceId: WorkspaceId; postOpenEffects?: Promise<OpenWorkspacePostOpenError[]> } | OpenWorkspaceFailure
+export type OpenWorkspaceResult = { ok: true; workspaceId: WorkspaceId } | OpenWorkspaceFailure
 
 export type CloseWorkspaceResult =
   | { ok: true }

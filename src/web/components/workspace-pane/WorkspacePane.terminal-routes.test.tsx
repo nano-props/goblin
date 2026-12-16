@@ -186,7 +186,7 @@ describe('WorkspacePane terminal routes', () => {
   })
 
   test('shows removal status without terminal actions', () => {
-    const { container } = renderWorktreeRemovalScenario({
+    renderWorktreeRemovalScenario({
       slug: 'removing-desktop',
       initialRemoval: { phase: 'running', target: 'current' },
     })
@@ -582,7 +582,7 @@ describe('WorkspacePane terminal routes', () => {
 
   test('forwards compact missing-branch recovery to the workspace navigation callback', async () => {
     responsiveMocks.compact = true
-    const repo = seedRepoWithReadModelForTest({
+    seedRepoWithReadModelForTest({
       id: REPO_ID,
       branchSnapshots: [],
       currentBranchName: null,

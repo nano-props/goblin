@@ -41,7 +41,6 @@ function workspaceIdFixture(input: string) {
 
 export const REPO_ROOT = workspaceIdFixture('goblin+file:///repo')
 export const WORKSPACE_RUNTIME_ID = 'repo-runtime-test'
-const WORKTREE_PATH = '/repo'
 export const BRANCH = 'main'
 export const WORKTREE_KEY = formatTerminalFilesystemTargetKey(REPO_ROOT, REPO_ROOT)
 const WORKSPACE_ID = requiredWorkspaceLocator(REPO_ROOT)

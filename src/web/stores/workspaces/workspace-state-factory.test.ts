@@ -2,7 +2,6 @@ import { describe, expect, test } from 'vitest'
 import { normalizeRemoteTarget } from '#/shared/remote-workspace.ts'
 import { emptyWorkspace } from '#/web/stores/workspaces/workspace-state-factory.ts'
 import {
-  deriveWorkspaceConnectivity,
   workspaceCanExecute,
   workspaceOperationalFailureReason,
   acceptWorkspaceProbeState,
@@ -23,7 +22,7 @@ function remoteTargetFixture() {
   return target!
 }
 
-describe('deriveWorkspaceConnectivity', () => {
+describe('workspace capability and admission', () => {
   test('rejects a non-canonical workspace identity at aggregate creation', () => {
     expect(() => emptyWorkspace('/workspace', 'workspace-runtime-test')).toThrow(
       'Workspace state requires a canonical workspace ID',
@@ -113,11 +112,6 @@ describe('deriveWorkspaceConnectivity', () => {
     expect('git' in workspace.capability).toBe(false)
   })
 
-  test('local workspaces always read as connected', () => {
-    const repo = emptyWorkspace('goblin+file:///tmp/local-repo', 'repo-runtime-test')
-    expect(deriveWorkspaceConnectivity(repo)).toBe('connected')
-  })
-
   test('derives a local operational failure from the capability probe', () => {
     const workspace = emptyWorkspace('goblin+file:///workspace', 'workspace-runtime-test')
     acceptWorkspaceProbeState(workspace, {
@@ -128,7 +122,7 @@ describe('deriveWorkspaceConnectivity', () => {
     expect(workspaceOperationalFailureReason(workspace)).toBe('error.workspace-path-not-found')
   })
 
-  test('a remote workspace with lifecycle=connecting reads as connecting', () => {
+  test('blocks execution while connecting', () => {
     const repo = emptyWorkspace(REMOTE_ID, 'repo-runtime-test')
     acceptWorkspaceProbeState(repo, {
       status: 'ready',
@@ -140,15 +134,13 @@ describe('deriveWorkspaceConnectivity', () => {
       diagnostics: [],
     })
     requireRemoteAdmissionForTest(repo).lifecycle = { kind: 'connecting' }
-    expect(deriveWorkspaceConnectivity(repo)).toBe('connecting')
     expect(workspaceCanExecute(repo)).toBe(false)
   })
 
-  test('a remote workspace with lifecycle=ready reads as connected', () => {
+  test('allows execution after remote admission and probe readiness', () => {
     const repo = emptyWorkspace(REMOTE_ID, 'repo-runtime-test')
     const target = remoteTargetFixture()
     requireRemoteAdmissionForTest(repo).lifecycle = { kind: 'ready', target }
-    expect(deriveWorkspaceConnectivity(repo)).toBe('connected')
     acceptWorkspaceProbeState(repo, {
       status: 'ready',
       capabilities: {
@@ -164,7 +156,6 @@ describe('deriveWorkspaceConnectivity', () => {
   test('a remote workspace with lifecycle=failed reads as unreachable', () => {
     const repo = emptyWorkspace(REMOTE_ID, 'repo-runtime-test')
     requireRemoteAdmissionForTest(repo).lifecycle = { kind: 'failed', reason: 'unreachable' }
-    expect(deriveWorkspaceConnectivity(repo)).toBe('unreachable')
     expect(workspaceOperationalFailureReason(repo)).toBe('unreachable')
   })
 
@@ -177,31 +168,5 @@ describe('deriveWorkspaceConnectivity', () => {
     requireRemoteAdmissionForTest(workspace).lifecycle = { kind: 'failed', reason: 'timeout' }
 
     expect(workspaceOperationalFailureReason(workspace)).toBe('timeout')
-  })
-
-  test('a remote workspace with lifecycle=failed but a retained target still reads as unreachable', () => {
-    const repo = emptyWorkspace(REMOTE_ID, 'repo-runtime-test')
-    const target = remoteTargetFixture()
-    requireRemoteAdmissionForTest(repo).lifecycle = { kind: 'failed', reason: 'timeout', target }
-    expect(deriveWorkspaceConnectivity(repo)).toBe('unreachable')
-  })
-
-  test('a remote workspace with no lifecycle reads as connecting', () => {
-    // A remote repo without a lifecycle is treated as `connecting`
-    // rather than `connected` because its terminal state has not been
-    // recorded yet. Test fixtures and persistence restores are the only
-    // expected callers that can construct this shape.
-    // should hit this branch.
-    const repo = emptyWorkspace(REMOTE_ID, 'repo-runtime-test')
-    expect(deriveWorkspaceConnectivity(repo)).toBe('connecting')
-  })
-
-  test('rejects a remote identity with local transport admission', () => {
-    const workspace = emptyWorkspace(REMOTE_ID, 'workspace-runtime-test')
-    workspace.admission = { kind: 'local' }
-
-    expect(() => deriveWorkspaceConnectivity(workspace)).toThrow(
-      'Remote workspace identity requires remote transport admission',
-    )
   })
 })

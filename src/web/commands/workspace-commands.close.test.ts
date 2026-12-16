@@ -1,10 +1,6 @@
 // @vitest-environment jsdom
 
-import {
-  workspacePaneLocationForBranchTarget,
-  workspacePaneLocationForLinkedWorktree,
-  workspacePaneLocationForRoot,
-} from '#/web/workspace-pane/workspace-pane-location.ts'
+import { workspacePaneLocationForBranchTarget } from '#/web/workspace-pane/workspace-pane-location.ts'
 import {
   seedRepoQueryDataForTest,
   seedRepoWithReadModelForTest,

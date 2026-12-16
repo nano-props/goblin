@@ -49,8 +49,3 @@ export function readRuntimeExternalAppSettings(data: ExternalAppsSnapshot | unde
     editorAppAvailability: data?.editor.appAvailability ?? { vscode: false },
   }
 }
-
-export function useRuntimeRecentWorkspaces(): ComputedRef<SettingsSnapshot['recentWorkspaces']> {
-  const { data } = useSettingsSnapshotQuery()
-  return computed(() => data.value?.recentWorkspaces ?? [])
-}

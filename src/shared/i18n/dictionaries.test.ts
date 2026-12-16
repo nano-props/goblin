@@ -58,7 +58,6 @@ describe('i18n dictionaries', () => {
       'workspace-unavailable.close',
       'empty.body',
       'workspace-route.not-found-title',
-      'workspace-picker.recent-save-failed',
     ] as const satisfies readonly DictKey[]
     for (const key of workspaceKeys) {
       expect(en[key], key).not.toMatch(/\brepositor(?:y|ies)\b/i)

@@ -80,7 +80,7 @@ describe('settings source commits', () => {
     const writeStarted = Promise.withResolvers<void>()
     const resumeWrite = Promise.withResolvers<void>()
     persistence.writeBarrier = { started: writeStarted.resolve, resume: resumeWrite.promise }
-    const precedingWrite = mod.addServerRecentWorkspace({ id: REPO_B })
+    const precedingWrite = mod.addServerWorkspaceEntry({ id: REPO_B })
     await writeStarted.promise
 
     const lease = runtimes.acquireWorkspaceRuntimeLease('user-queued', REPO_A, 'client-queued')
@@ -177,11 +177,13 @@ describe('settings source commits', () => {
 
   test('does not expose failed settings writes through the in-memory cache', async () => {
     const mod = await import('#/server/settings/source.ts')
-    await mod.addServerRecentWorkspace({ id: REPO_A })
+    await mod.addServerWorkspaceEntry({ id: REPO_A })
     persistence.failNextWrite = true
-    await expect(mod.addServerRecentWorkspace({ id: REPO_B })).rejects.toThrow('disk full')
-    expect(await mod.getServerRecentWorkspaces()).toEqual([{ id: REPO_A }])
-    await expect(mod.addServerRecentWorkspace({ id: REPO_C })).resolves.toEqual([{ id: REPO_C }, { id: REPO_A }])
+    await expect(mod.addServerWorkspaceEntry({ id: REPO_B })).rejects.toThrow('disk full')
+    expect((await mod.getServerWorkspaceState()).openWorkspaceEntries).toEqual([{ id: REPO_A }])
+    await expect(mod.addServerWorkspaceEntry({ id: REPO_C })).resolves.toMatchObject({
+      openWorkspaceEntries: [{ id: REPO_A }, { id: REPO_C }],
+    })
   })
 
   test('retries default settings initialization after a transient write failure', async () => {

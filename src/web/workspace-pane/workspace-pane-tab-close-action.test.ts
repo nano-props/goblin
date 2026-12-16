@@ -47,12 +47,7 @@ import {
   fulfillTerminalPresentationFocus,
   resetTerminalAutoFocusForTest,
 } from '#/web/terminal/focus.ts'
-import {
-  beginAppNavigation,
-  appNavigationIsCurrent,
-  registerAppNavigation,
-  resetAppNavigationForTest,
-} from '#/web/app/navigation/lifecycle.ts'
+import { beginAppNavigation, resetAppNavigationForTest } from '#/web/app/navigation/lifecycle.ts'
 import { ClientRealtimeRequestError } from '#/web/realtime/client-realtime-request-error.ts'
 import { writeWorkspacePaneTabsSnapshotQueryData } from '#/web/workspace-pane/workspace-pane-tabs-query.ts'
 import {

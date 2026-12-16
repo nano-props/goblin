@@ -275,7 +275,6 @@ describe('workspace pane tab target read model', () => {
       },
     })
 
-    const paneTarget = requiredGitWorkspacePaneTabsTarget(REPO_ID, 'feature/query', WORKTREE_PATH)
     const target = workspacePaneTabTargetForPaneTarget({
       location: workspacePaneLocationForLinkedWorktree(
         { kind: 'git-worktree', workspaceId: REPO_ID, worktreePath: WORKTREE_PATH },

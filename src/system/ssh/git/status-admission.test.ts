@@ -6,19 +6,6 @@ import type { RemoteCommandResult } from '#/system/ssh/commands.ts'
 import { NUL, TARGET, failRemoteResult, okRemoteResult } from '#/system/ssh/git/test-utils.ts'
 
 describe('remote Git status admission', () => {
-  const worktreeListOutput =
-    [
-      'worktree /srv/repo',
-      'HEAD f00ba40000000000000000000000000000000000',
-      'branch refs/heads/main',
-      '',
-      'worktree /srv/repo-feature',
-      'HEAD ba5eba1000000000000000000000000000000000',
-      'branch refs/heads/feature/test',
-    ].join(NUL) +
-    NUL +
-    NUL
-
   test('shares status admission with remote patch enumeration', async () => {
     const oneWorktreeOutput =
       ['worktree /srv/repo', 'HEAD f00ba40000000000000000000000000000000000', 'branch refs/heads/main'].join(NUL) +

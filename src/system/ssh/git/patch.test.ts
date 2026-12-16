@@ -5,19 +5,6 @@ import type { RemoteCommandResult } from '#/system/ssh/commands.ts'
 import { NUL, TARGET, failRemoteResult, okRemoteResult } from '#/system/ssh/git/test-utils.ts'
 
 describe('remote Git patch', () => {
-  const worktreeListOutput =
-    [
-      'worktree /srv/repo',
-      'HEAD f00ba40000000000000000000000000000000000',
-      'branch refs/heads/main',
-      '',
-      'worktree /srv/repo-feature',
-      'HEAD ba5eba1000000000000000000000000000000000',
-      'branch refs/heads/feature/test',
-    ].join(NUL) +
-    NUL +
-    NUL
-
   test('stops submitting untracked patch reads after the first failure', async () => {
     const untrackedStatus = Array.from({ length: 20 }, (_, index) => `?? file-${index}.ts${NUL}`).join('')
     const running = Promise.withResolvers<RemoteCommandResult>()

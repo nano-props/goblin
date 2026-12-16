@@ -155,24 +155,7 @@ describe('WorkspaceLayoutSidebar', () => {
     expect(onCreateWorktree).toHaveBeenCalledTimes(1)
   })
 
-  test('renders zen reveal top chrome as draggable without owning zen-toggle geometry', () => {
-    const { container } = renderSidebar(
-      <WorkspaceLayoutSidebar
-        workspaceId={WORKSPACE_ID}
-        git={repoSnapshot()}
-        compact={false}
-        navigatorContent={<div data-testid="navigator-content" />}
-      />,
-    )
-
-    const sidebarTop = container.querySelector<HTMLElement>('[data-testid="workspace-shell-sidebar-top"]')
-
-    expect(sidebarTop?.querySelector('[data-title-bar-chrome-region="no-drag"]')).toBeNull()
-    expect(sidebarTop?.hasAttribute('data-interactive')).toBe(false)
-    expect(sidebarTop?.style.height).toBe(`${WORKSPACE_TOOLBAR_HEIGHT_PX}px`)
-  })
-
-  test('can render the top chrome as neutral when the docked sidebar is collapsed', () => {
+  test('keeps the sidebar header non-interactive at toolbar height', () => {
     const { container } = renderSidebar(
       <WorkspaceLayoutSidebar
         workspaceId={WORKSPACE_ID}

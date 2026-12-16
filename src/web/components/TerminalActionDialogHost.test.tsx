@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 
 import {
-  workspacePaneLocationForBranchTarget,
   workspacePaneLocationForLinkedWorktree,
   workspacePaneLocationForRoot,
 } from '#/web/workspace-pane/workspace-pane-location.ts'

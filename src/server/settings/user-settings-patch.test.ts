@@ -11,7 +11,6 @@ import {
 const data: UserSettingsData = {
   ...defaultUserSettings(),
   workspace: defaultServerWorkspaceState(),
-  recentWorkspaces: [],
   workspaceSettings: [],
 }
 
@@ -25,7 +24,6 @@ describe('user settings patch policy', () => {
     expect(plan).toMatchObject({ changed: true, fetchIntervalChanged: true })
     expect(plan.next).toMatchObject({ theme: 'dark', fetchIntervalSec: 42, terminalNotificationsEnabled: true })
     expect(plan.next.workspace).toBe(data.workspace)
-    expect(plan.next.recentWorkspaces).toBe(data.recentWorkspaces)
   })
 
   test('preserves the authoritative data object for a no-op patch', () => {

@@ -8,7 +8,6 @@ import {
 import type { ServerWorkspaceState, WorkspaceRuntimeEntry } from '#/shared/api-types.ts'
 import type { UserSettings } from '#/shared/settings.ts'
 import {
-  normalizeWorkspaceSessionEntry,
   workspaceSessionEntryId,
   sameWorkspaceSessionEntry,
   type WorkspaceSessionEntry,
@@ -48,7 +47,7 @@ import {
   replaceWorkspaceRuntimeMembershipsForClient,
   runWithWorkspaceRuntimeEpochCommitOwnership,
 } from '#/server/workspaces/runtime/authority.ts'
-import { MAX_RECENT_WORKSPACES, defaultUserSettings, defaultServerWorkspaceState } from '#/shared/settings-defaults.ts'
+import { defaultUserSettings, defaultServerWorkspaceState } from '#/shared/settings-defaults.ts'
 import {
   currentSettingsData,
   isFetchInterval,
@@ -124,7 +123,6 @@ function defaultUserSettingsData(): UserSettingsData {
   return {
     ...defaultUserSettings(),
     workspace: defaultServerWorkspaceState(),
-    recentWorkspaces: [],
     workspaceSettings: [],
   }
 }
@@ -512,10 +510,6 @@ function workspacePaneLayoutMutation(
   }
 }
 
-export async function getServerRecentWorkspaces(): Promise<WorkspaceSessionEntry[]> {
-  return [...(await loadUserSettings()).recentWorkspaces]
-}
-
 export async function getServerWorkspaceSettings(): Promise<WorkspaceSettingsEntry[]> {
   return cloneWorkspaceSettings((await loadUserSettings()).workspaceSettings)
 }
@@ -633,26 +627,6 @@ export async function pruneServerWorkspaceSettingsForRemovedWorktree(input: {
         ? data.workspaceSettings.map((entry, index) => (index === existingIndex ? nextEntry : entry))
         : data.workspaceSettings.filter((_, index) => index !== existingIndex)
     return { next: { ...data, workspaceSettings }, result: true }
-  })
-}
-
-export async function addServerRecentWorkspace(workspace: WorkspaceSessionEntry): Promise<WorkspaceSessionEntry[]> {
-  return await mutateUserSettings(async (data) => {
-    const safeWorkspace = normalizeWorkspaceSessionEntry(workspace)
-    if (!safeWorkspace) return unchangedUserSettings(data, [...data.recentWorkspaces])
-    const safeId = workspaceSessionEntryId(safeWorkspace)
-    const recentWorkspaces = [
-      safeWorkspace,
-      ...data.recentWorkspaces.filter((entry) => workspaceSessionEntryId(entry) !== safeId),
-    ].slice(0, MAX_RECENT_WORKSPACES)
-    return { next: { ...data, recentWorkspaces }, result: [...recentWorkspaces] }
-  })
-}
-
-export async function clearServerRecentWorkspaces(): Promise<void> {
-  await mutateUserSettings(async (data) => {
-    if (data.recentWorkspaces.length === 0) return { next: data, result: undefined, changed: false }
-    return { next: { ...data, recentWorkspaces: [] }, result: undefined }
   })
 }
 

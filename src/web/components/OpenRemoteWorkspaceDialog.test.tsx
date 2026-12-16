@@ -507,33 +507,6 @@ describe('OpenRemoteWorkspaceDialog', () => {
     })
   })
 
-  test('reports post-open effect failures after opening a remote workspace', async () => {
-    const openWorkspaceMembership = vi.fn(async () => ({
-      ok: true as const,
-      workspaceId: workspaceIdForTest(target.id),
-      postOpenEffects: Promise.resolve([{ kind: 'recent-workspace' as const, message: 'recent write failed' }]),
-    }))
-    workspacesStore.setState({ openWorkspaceMembership })
-
-    render(
-      <AppNavigationProvider value={navigationWith({})}>
-        <OpenRemoteWorkspaceDialog open onOpenChange={vi.fn()} />
-      </AppNavigationProvider>,
-    )
-    await flush()
-
-    await setInputValue('#remote-ssh-host', 'prod')
-    await setInputValue('#remote-path', '/srv/repo')
-    await click('button[type="submit"]')
-    await flush()
-
-    await waitFor(() => {
-      expect(mocks.toastError).toHaveBeenCalledWith('workspace-picker.recent-save-failed', {
-        description: 'prod:repo\nrecent write failed',
-      })
-    })
-  })
-
   test('clears a previous connection error after editing the target', async () => {
     mockFetch(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(fetchInputUrl(input))

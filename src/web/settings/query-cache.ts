@@ -2,7 +2,6 @@ import type { QueryClient } from '@tanstack/query-core'
 import type {
   GitHubCliState,
   WorkspaceSettingsState,
-  RuntimeRecentWorkspacesState,
   RuntimeSettingsSnapshot,
   SettingsSnapshot,
 } from '#/shared/api-types.ts'
@@ -40,16 +39,6 @@ export function updateRuntimeSettingsSnapshotCache(
   updateSettingsSnapshotCache(queryClient, (current) => ({
     ...current,
     ...update(runtimeSettingsSnapshotFromSettingsSnapshot(current)),
-  }))
-}
-
-export function updateRuntimeRecentWorkspacesStateCache(
-  queryClient: QueryClient,
-  next: RuntimeRecentWorkspacesState,
-): void {
-  updateSettingsSnapshotCache(queryClient, (current) => ({
-    ...current,
-    recentWorkspaces: next.recentWorkspaces,
   }))
 }
 

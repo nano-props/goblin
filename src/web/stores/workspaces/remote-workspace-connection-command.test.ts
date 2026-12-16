@@ -79,7 +79,6 @@ describe('remote lifecycle command client', () => {
       runRemoteWorkspaceConnection(workspacesStore.setState, workspacesStore.getState, workspaceId),
     ).resolves.toMatchObject({
       kind: 'ready',
-      target,
     })
     expect(remoteAdmission()).toMatchObject({
       lifecycle: { kind: 'ready', target },

@@ -182,15 +182,6 @@ function renderNotification(workspaceRuntimeId: string) {
   return renderInJsdom(notificationTree(workspaceRuntimeId))
 }
 
-function snapshotQuery(workspaceRuntimeId: string) {
-  const query = appQueryClient.getQueryCache().find({
-    queryKey: repoSnapshotQueryKey(WORKSPACE_ID, workspaceRuntimeId),
-    exact: true,
-  })
-  if (!query) throw new Error('missing snapshot query fixture')
-  return query
-}
-
 function setQueryError(queryKey: readonly unknown[], error: Error, errorUpdatedAt: number, retainData = true): void {
   const query = appQueryClient.getQueryCache().find({ queryKey, exact: true })
   if (!query) throw new Error('missing repo query fixture')

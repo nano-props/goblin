@@ -153,7 +153,6 @@ export const en = {
   'workspace-route.not-found-title': 'Workspace not found',
 
   // ---- Drag and drop ------------------------------------------------------
-  'workspace-picker.recent-save-failed': 'Workspace opened, but recent history was not updated',
 
   // ---- Workspace pane tabs -----------------------------------------------
   'workspace.dashboard': 'Dashboard',

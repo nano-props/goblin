@@ -50,8 +50,6 @@ import type {
   WorkspaceFilesystemNode,
   WorkspaceFilesystemTreeResult,
 } from '#/shared/api-types.ts'
-import { setWorkspacePaneTabsForTargetQueryData } from '#/web/test-utils/workspace-pane-tabs.ts'
-import { markRepoGitUnavailable } from '#/web/app/navigation/actions.test-utils.ts'
 
 function cleanFileNode(id: string, parentId: string | null = null): WorkspaceFilesystemNode {
   return { id, path: id, name: id.split('/').at(-1) ?? id, parentId, kind: 'file', status: 'clean' }

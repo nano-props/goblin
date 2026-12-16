@@ -10,10 +10,7 @@ import { useDirectoryPathSuggestions } from '#/web/hooks/useDirectoryPathSuggest
 import { useLatestAsyncTask } from '#/web/hooks/useLatestAsyncTask.ts'
 import { useIsCompactUi } from '#/web/hooks/useResponsiveUiMode.tsx'
 import { cn } from '#/web/lib/cn.ts'
-import {
-  reportOpenWorkspacePostOpenEffects,
-  reportOpenWorkspaceUncertainty,
-} from '#/web/lib/open-workspace-result-feedback.ts'
+import { reportOpenWorkspaceUncertainty } from '#/web/lib/open-workspace-result-feedback.ts'
 import { untildify } from '#/web/lib/paths.ts'
 import { useT } from '#/web/stores/i18n-vue.ts'
 
@@ -72,7 +69,6 @@ export const OpenWorkspaceDialog = defineComponent<Props>({
         const result = await runLatest(() => onOpen(pathToOpen, signal))
         if (signal.aborted || result.status === 'stale') return
         if (result.value.ok) {
-          reportOpenWorkspacePostOpenEffects(result.value, t)
           onClose()
           return
         }

@@ -12,7 +12,7 @@ import {
   type BranchCopyPatchAction,
 } from '#/web/hooks/branch-action-state.ts'
 import { useAppNavigation } from '#/web/app/navigation/context.tsx'
-import type { WorkspacePaneBranchTabType, WorkspacePaneStaticTabType } from '#/shared/workspace-pane.ts'
+import type { WorkspacePaneStaticTabType } from '#/shared/workspace-pane.ts'
 import { dispatchShowWorkspacePaneStaticTabAction } from '#/web/workspace-pane/workspace-pane-tab-open-action.ts'
 import type { ParsedWorkspacePaneRoute } from '#/web/app/navigation/route-model.ts'
 import { workspacePaneTargetActionItems } from '#/web/components/workspace-pane/workspace-pane-target-action-items.tsx'
@@ -71,7 +71,7 @@ export function useBranchActionItems(
       if (phase === 'queued' && queuedKey) return t(queuedKey)
       return t(loadingKey)
     }
-    const openStaticWorkspacePaneTab = (type: WorkspacePaneBranchTabType | WorkspacePaneStaticTabType) => {
+    const openStaticWorkspacePaneTab = (type: WorkspacePaneStaticTabType) => {
       void dispatchShowWorkspacePaneStaticTabAction({
         workspaceId: currentRepo.id,
         workspaceRuntimeId: currentRepo.workspaceRuntimeId,

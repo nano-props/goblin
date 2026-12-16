@@ -316,14 +316,6 @@ function isPlaceholderTerminalTitle(view: WorkspacePaneTabSummary): boolean {
   return view.type === 'terminal' && !view.originalTitle && view.title.trim().toLowerCase() === 'terminal'
 }
 
-export const workspacePaneTabProviders = [
-  statusWorkspacePaneTabProvider,
-  changesWorkspacePaneTabProvider,
-  historyWorkspacePaneTabProvider,
-  filesWorkspacePaneTabProvider,
-  terminalWorkspacePaneTabProvider,
-] as const
-
 const STATIC_WORKSPACE_PANE_TAB_PROVIDER_BY_TYPE: Record<WorkspacePaneStaticTabType, WorkspacePaneStaticTabProvider> = {
   status: statusWorkspacePaneTabProvider,
   changes: changesWorkspacePaneTabProvider,

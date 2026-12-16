@@ -7,11 +7,9 @@ import { DEFAULT_COLOR_THEME } from '#/shared/color-theme.ts'
 import { defaultSettingsSnapshot } from '#/shared/settings-defaults.ts'
 import { appQueryClient } from '#/web/app/query-client.ts'
 import { externalAppsQueryKey, settingsSnapshotQueryKey } from '#/web/settings/query-cache.ts'
-import { workspaceIdForTest } from '#/test-utils/workspace-id.ts'
 import { renderComposableInJsdom } from '#/test-utils/render.tsx'
 import { useExternalAppSettings } from '#/web/settings/runtime-external-apps.ts'
 import { useFetchSettings } from '#/web/settings/runtime-fetch.ts'
-import { useRuntimeRecentWorkspaces } from '#/web/settings/read-projection.ts'
 import { useShortcutSettings } from '#/web/settings/runtime-shortcuts.ts'
 import { i18nStore } from '#/web/stores/i18n.ts'
 import { themeStore } from '#/web/stores/theme.ts'
@@ -81,21 +79,6 @@ describe('runtime settings hooks', () => {
       terminalAvailable: true,
       editorAvailable: true,
     })
-  })
-
-  test('reads recent repos from the runtime recent repos state', async () => {
-    appQueryClient.setQueryData(
-      settingsSnapshotQueryKey(),
-      defaultSettingsSnapshot({
-        recentWorkspaces: [
-          { id: workspaceIdForTest('goblin+file:///tmp/repo-a') },
-          { id: workspaceIdForTest('goblin+file:///tmp/repo-b') },
-        ],
-      }),
-    )
-    const { result } = renderComposableInJsdom(() => useRuntimeRecentWorkspaces(), { wrapper: AppVueQueryClientScope })
-
-    expect(result.value.value).toEqual([{ id: 'goblin+file:///tmp/repo-a' }, { id: 'goblin+file:///tmp/repo-b' }])
   })
 })
 

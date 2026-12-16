@@ -1,11 +1,9 @@
 import { describe, expect, test } from 'vitest'
 import {
-  buildRuntimeRecentWorkspacesState,
   buildRuntimeSettingsSnapshot,
   buildSettingsSnapshot,
   runtimeSettingsSnapshotFromSettingsSnapshot,
 } from '#/shared/settings-snapshot.ts'
-import { workspaceIdForTest } from '#/test-utils/workspace-id.ts'
 
 const prefs = {
   lang: 'ja' as const,
@@ -23,21 +21,9 @@ describe('settings snapshot partitions', () => {
     })
   })
 
-  test('builds runtime recent repos separately from settings prefs', () => {
-    expect(
-      buildRuntimeRecentWorkspacesState({
-        recentWorkspaces: [{ id: workspaceIdForTest('goblin+file:///tmp/repo-a') }],
-      }),
-    ).toEqual({
-      recentWorkspaces: [{ id: 'goblin+file:///tmp/repo-a' }],
-    })
-  })
-
   test('keeps workspace restore state out of the settings snapshot', () => {
     const snapshot = buildSettingsSnapshot({
       prefs,
-
-      recentWorkspaces: [{ id: workspaceIdForTest('goblin+file:///tmp/repo-b') }],
       workspaceSettings: [],
     })
 

@@ -80,13 +80,6 @@ export function orderWorkspacePaneItemsByTabEntries<T>(
   return [...orderedItems, ...nonSortableItems]
 }
 
-export function workspacePaneTabsWithDraggedOrder(
-  currentTabs: readonly WorkspacePaneTabEntry[],
-  draggedTabs: readonly WorkspacePaneTabEntry[],
-): WorkspacePaneTabEntry[] {
-  return orderWorkspacePaneItemsByTabEntries(currentTabs, draggedTabs, (entry) => entry)
-}
-
 export function workspacePaneTabsWithSurfaceOrder(
   canonicalTabs: readonly WorkspacePaneTabEntry[],
   surfaceTabs: readonly WorkspacePaneTabEntry[],

@@ -5,7 +5,6 @@ import type { PtyHandle } from '#/server/terminal/pty-supervisor.ts'
 import { TerminalSessionManager } from '#/server/terminal/terminal-session-manager.ts'
 import { testPhysicalWorktreeExecutionCapability } from '#/server/test-utils/physical-worktree-identity.ts'
 import {
-  BRANCH_NAME,
   CLIENT_ID,
   SCOPE,
   TERMINAL_SESSION_ID,

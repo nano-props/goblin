@@ -179,7 +179,6 @@ describe('terminal session ensurer', () => {
   test('stores the logical workspace path while executing in its physical realpath', async () => {
     const prepareSession = vi.fn(async (input) => preparedResult(input.terminalSessionId))
     const ensurer = createTerminalSessionEnsurer({ manager: { prepareSession } })
-    const logicalPath = '/tmp/workspace'
     const physicalPath = '/private/tmp/workspace'
     const capability = testPhysicalWorktreeExecutionCapability(physicalPath, {
       userId: USER_ID,

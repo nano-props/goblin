@@ -61,13 +61,6 @@ export const CLIENT_KEYBOARD_SHORTCUTS: ClientKeyboardShortcutDefinition[] = [
   ...CLIENT_APP_SHORTCUTS,
 ]
 
-export function matchBranchActionShortcut(input: {
-  code: string
-  shiftKey: boolean
-}): BranchActionShortcutAction | null {
-  return matchKeyboardShortcut(BRANCH_ACTION_SHORTCUTS, input)
-}
-
 export function matchClientKeyboardShortcut(input: {
   key: string
   code: string

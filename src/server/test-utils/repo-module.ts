@@ -128,8 +128,6 @@ const hoistedMocks = vi.hoisted(() => ({
   getCurrentBranch: vi.fn(),
   getDefaultBranch: vi.fn(),
   resolveRepoCommonDir: vi.fn(),
-  resolveRepoObjectsDir: vi.fn(),
-  getRepoName: vi.fn(),
   getRepoRoot: vi.fn(),
   resolveGitWorkspacePath: vi.fn(),
   getRemoteInfo: vi.fn(),
@@ -177,8 +175,6 @@ vi.mock('#/system/git/branches.ts', () => ({
   getCurrentBranch: hoistedMocks.getCurrentBranch,
   getDefaultBranch: hoistedMocks.getDefaultBranch,
   resolveRepoCommonDir: hoistedMocks.resolveRepoCommonDir,
-  resolveRepoObjectsDir: hoistedMocks.resolveRepoObjectsDir,
-  getRepoName: hoistedMocks.getRepoName,
   getRepoRoot: hoistedMocks.getRepoRoot,
   resolveGitWorkspacePath: hoistedMocks.resolveGitWorkspacePath,
   getUpstream: hoistedMocks.getUpstream,
@@ -388,10 +384,6 @@ beforeEach(async () => {
   hoistedMocks.resolveRepoCommonDir.mockImplementation(async (cwd: string) =>
     cwd.startsWith('/tmp/repo') ? '/tmp/repo/.git' : `${cwd}/.git`,
   )
-  hoistedMocks.resolveRepoObjectsDir.mockImplementation(async (cwd: string) =>
-    cwd.startsWith('/tmp/repo') ? '/tmp/repo/.git/objects' : `${cwd}/.git/objects`,
-  )
-  hoistedMocks.getRepoName.mockResolvedValue('repo')
   hoistedMocks.getRepoRoot.mockImplementation(async (cwd: string) => cwd)
   hoistedMocks.resolveGitWorkspacePath.mockImplementation(async (cwd: string) => cwd)
   hoistedMocks.readWorktreeMembership.mockResolvedValue([])

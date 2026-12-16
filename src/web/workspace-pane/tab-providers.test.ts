@@ -7,13 +7,11 @@ import {
   terminalWorkspacePaneTabProvider,
   workspacePaneRuntimeTabProvider,
   workspacePaneStaticTabProvider,
-  workspacePaneTabProviders,
   workspacePaneTabProvider,
 } from '#/web/workspace-pane/tab-providers.ts'
 import type { WorkspacePaneTabSummary } from '#/web/workspace-pane/workspace-pane-tab-summary.ts'
 import {
   WORKSPACE_PANE_STATIC_TAB_IDS,
-  WORKSPACE_PANE_TAB_TYPES,
   workspacePaneStaticTabEntry,
   workspacePaneRuntimeTabEntry,
 } from '#/shared/workspace-pane.ts'
@@ -58,10 +56,6 @@ describe('workspace pane tab providers', () => {
     expect(changesWorkspacePaneTabProvider.scope).toBe('worktree')
     expect(historyWorkspacePaneTabProvider.scope).toBe('branch')
     expect(filesWorkspacePaneTabProvider.scope).toBe('worktree')
-  })
-
-  test('registers one provider per workspace pane tab type', () => {
-    expect(workspacePaneTabProviders.map((provider) => provider.type)).toEqual([...WORKSPACE_PANE_TAB_TYPES])
   })
 
   test('resolves runtime tab providers by type', () => {

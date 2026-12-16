@@ -15,8 +15,6 @@ const mocks = vi.hoisted(() => ({
   getServerWorkspaceState: vi.fn(),
   handleSetFetchInterval: vi.fn(),
 
-  handleAddRecentWorkspace: vi.fn(),
-  handleClearRecentWorkspaces: vi.fn(),
   handleSetWorkspaceExternalAppRecent: vi.fn(),
   handleUpdateUserSettings: vi.fn(),
   restoreServerWorkspace: vi.fn(),
@@ -49,8 +47,6 @@ vi.mock('#/server/settings/source.ts', () => ({
 vi.mock('#/server/settings/write-paths.ts', () => ({
   handleSetFetchInterval: mocks.handleSetFetchInterval,
 
-  handleAddRecentWorkspace: mocks.handleAddRecentWorkspace,
-  handleClearRecentWorkspaces: mocks.handleClearRecentWorkspaces,
   handleSetWorkspaceExternalAppRecent: mocks.handleSetWorkspaceExternalAppRecent,
   handleUpdateUserSettings: mocks.handleUpdateUserSettings,
 }))
@@ -333,38 +329,6 @@ describe('settings routes', () => {
     const json = (await response.json()) as { code: string }
     expect(json.code).toBe('BAD_REQUEST')
     expect(mocks.restoreServerWorkspace).not.toHaveBeenCalled()
-  })
-
-  test('delegates recent-workspace writes to the settings command handler layer', async () => {
-    const repo = { id: 'goblin+file:///tmp/repo-a' }
-    mocks.handleAddRecentWorkspace.mockResolvedValue({ ok: true, recentWorkspaces: [repo], addedWorkspace: repo })
-    mocks.handleClearRecentWorkspaces.mockResolvedValue({ ok: true })
-    const { createSettingsRoutes } = await import('#/server/routes/settings.ts')
-    const app = createSettingsRoutes(settingsRouteOptions())
-
-    const addResponse = await app.request(
-      new Request('http://127.0.0.1:32100/recent-workspaces/add', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ workspace: repo }),
-      }),
-    )
-    await expect(addResponse.json()).resolves.toEqual({
-      ok: true,
-      recentWorkspaces: [repo],
-      addedWorkspace: repo,
-    })
-    expect(mocks.handleAddRecentWorkspace).toHaveBeenCalledWith({ workspace: repo })
-
-    const clearResponse = await app.request(
-      new Request('http://127.0.0.1:32100/recent-workspaces/clear', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({}),
-      }),
-    )
-    await expect(clearResponse.json()).resolves.toEqual({ ok: true })
-    expect(mocks.handleClearRecentWorkspaces).toHaveBeenCalled()
   })
 
   test('returns 400 BAD_REQUEST when the body is missing required fields', async () => {

@@ -82,7 +82,6 @@ describe('settings source', () => {
       shortcutsDisabled: false,
     })
     expect(await mod.getServerWorkspaceState()).toEqual(defaultServerWorkspaceState())
-    expect(await mod.getServerRecentWorkspaces()).toEqual([])
     expect(await mod.getServerWorkspaceSettings()).toEqual([])
     mod.resetServerSettingsSourceForTests()
     const reloaded = mod
@@ -109,7 +108,6 @@ describe('settings source', () => {
     await writeWorkspacePaneLayout(mod, REPO_B, {
       entries: [{ target: { kind: 'git-branch', branch: 'main' }, tabs: [] }],
     })
-    await mod.addServerRecentWorkspace({ id: REPO_B })
     await mod.setServerWorkspaceWorktreeBootstrapConfigTrust({
       workspaceId: REPO_B,
       configHash: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
@@ -137,7 +135,6 @@ describe('settings source', () => {
         },
       },
     })
-    expect(await reloaded.getServerRecentWorkspaces()).toEqual([{ id: REPO_B }])
     expect(await reloaded.getServerWorkspaceSettings()).toEqual([
       {
         workspaceId: REPO_B,
@@ -270,16 +267,20 @@ describe('settings source', () => {
     const mod = await import('#/server/settings/source.ts')
 
     await Promise.all([
-      mod.addServerRecentWorkspace({ id: REPO_A }),
-      mod.addServerRecentWorkspace({ id: REPO_B }),
-      mod.addServerRecentWorkspace({ id: REPO_C }),
+      mod.addServerWorkspaceEntry({ id: REPO_A }),
+      mod.addServerWorkspaceEntry({ id: REPO_B }),
+      mod.addServerWorkspaceEntry({ id: REPO_C }),
     ])
 
-    expect(await mod.getServerRecentWorkspaces()).toEqual([{ id: REPO_C }, { id: REPO_B }, { id: REPO_A }])
+    expect((await mod.getServerWorkspaceState()).openWorkspaceEntries).toEqual([
+      { id: REPO_A },
+      { id: REPO_B },
+      { id: REPO_C },
+    ])
     expect(existsSync(path.join(tmp, 'user-settings.json'))).toBe(true)
   })
 
-  test('stores the shared open repo order without applying the recent-workspace limit', async () => {
+  test('stores the shared open repo order across twelve workspaces', async () => {
     tmp = mkdtempSync(path.join(os.tmpdir(), 'goblin-server-settings-'))
     previousDataDir = process.env.GOBLIN_SERVER_DATA_DIR
     process.env.GOBLIN_SERVER_DATA_DIR = tmp
@@ -673,7 +674,6 @@ describe('settings source', () => {
     }
     await mod.addServerWorkspaceEntry(repoEntry)
     await writeWorkspacePaneLayout(mod, REPO_A, staleLayout)
-    const settingsFile = path.join(tmp, 'user-settings.json')
     await expect(
       mod.serverWorkspacePaneLayoutRestoreTransaction.validateMembershipAndLoad({
         workspaceId: REPO_A,

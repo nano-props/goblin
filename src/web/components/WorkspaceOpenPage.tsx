@@ -6,7 +6,6 @@ import { WorkspaceOpenPathSchema } from '#/shared/workspace-open-url.ts'
 import { workspaceSlugFromId } from '#/web/app/navigation/workspace-route-slugs.ts'
 import { workspacesStore } from '#/web/stores/workspaces/store.ts'
 import { useT } from '#/web/stores/i18n-vue.ts'
-import { reportOpenWorkspacePostOpenEffects } from '#/web/lib/open-workspace-result-feedback.ts'
 import { EmptyState } from '#/web/components/EmptyState.tsx'
 import { Button } from '#/web/components/ui/button.tsx'
 
@@ -44,7 +43,6 @@ export const WorkspaceOpenPage = defineComponent<{ path: unknown }>({
             return
           }
           openedWorkspaceId.value = result.workspaceId
-          reportOpenWorkspacePostOpenEffects(result, t)
         }
         const target = { name: 'workspace', params: { workspaceSlug: workspaceSlugFromId(openedWorkspaceId.value) } }
         const failure = await router.replace(target)

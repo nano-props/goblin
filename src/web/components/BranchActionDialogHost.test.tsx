@@ -440,7 +440,7 @@ describe('BranchActionDialogHost', () => {
     // and assert the dispatch receives both `force: true` and the
     // user's original `deleteUpstream: true` choice — i.e.
     // force-promote must NOT reset the checkbox state.
-    const { repo, branch, worktreePath } = setupRepo()
+    const { repo, branch } = setupRepo()
     await flushTestUpdates(() => {
       branchActionDialogsStore.getState().openDeleteConfirm({
         repoId: repo.id,
@@ -528,7 +528,7 @@ describe('BranchActionDialogHost', () => {
     })
 
     test('deleteConfirm retains its title and body', async () => {
-      const { repo, branch, worktreePath } = setupRepo()
+      const { repo, branch } = setupRepo()
       await flushTestUpdates(() => {
         branchActionDialogsStore.getState().openDeleteConfirm({
           repoId: repo.id,
@@ -550,7 +550,7 @@ describe('BranchActionDialogHost', () => {
     })
 
     test('forceDeleteConfirm retains its title and body', async () => {
-      const { repo, branch, worktreePath } = setupRepo()
+      const { repo, branch } = setupRepo()
       await flushTestUpdates(() => {
         branchActionDialogsStore.getState().openForceDeleteConfirm({
           repoId: repo.id,

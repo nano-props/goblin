@@ -1,7 +1,5 @@
 import { publishSettingsInvalidation } from '#/server/realtime/invalidation-broker.ts'
 import {
-  addServerRecentWorkspace,
-  clearServerRecentWorkspaces,
   setServerFetchIntervalSec,
   setServerWorkspaceExternalAppRecent,
   updateUserSettings,
@@ -9,9 +7,7 @@ import {
 import { resolveI18nSnapshot } from '#/shared/i18n/snapshot.ts'
 import type { WorkspaceSettingsState, UserSettingsUpdateResponse } from '#/shared/api-types.ts'
 import type { UserSettings } from '#/shared/settings.ts'
-import type { WorkspaceSessionEntry } from '#/shared/remote-workspace.ts'
 import type { WorkspaceId } from '#/shared/workspace-locator.ts'
-import { workspaceSessionEntryId } from '#/shared/remote-workspace.ts'
 import { settingsInvalidationScopesForPrefsPatch } from '#/shared/server-invalidation.ts'
 
 /**
@@ -28,9 +24,6 @@ export interface SetFetchIntervalInput {
 }
 export interface UpdateUserSettingsInput {
   prefs: Partial<UserSettings>
-}
-export interface AddRecentWorkspaceInput {
-  workspace: WorkspaceSessionEntry
 }
 export interface SetWorkspaceExternalAppRecentInput {
   workspaceId: WorkspaceId
@@ -58,25 +51,6 @@ export async function handleUpdateUserSettings(
     prefs: settings,
     ...('lang' in patch ? { i18n: resolveI18nSnapshot(settings.lang, options.acceptLanguage) } : {}),
   }
-}
-
-export async function handleAddRecentWorkspace(
-  input: AddRecentWorkspaceInput,
-): Promise<{ ok: true; recentWorkspaces: WorkspaceSessionEntry[]; addedWorkspace: WorkspaceSessionEntry | null }> {
-  const recentWorkspaces = await addServerRecentWorkspace(input.workspace)
-  const addedWorkspace =
-    recentWorkspaces.length > 0 &&
-    workspaceSessionEntryId(recentWorkspaces[0]) === workspaceSessionEntryId(input.workspace)
-      ? recentWorkspaces[0]
-      : null
-  publishSettingsInvalidation(['settings-snapshot'])
-  return { ok: true, recentWorkspaces, addedWorkspace }
-}
-
-export async function handleClearRecentWorkspaces(): Promise<{ ok: true }> {
-  await clearServerRecentWorkspaces()
-  publishSettingsInvalidation(['settings-snapshot'])
-  return { ok: true }
 }
 
 export async function handleSetWorkspaceExternalAppRecent(

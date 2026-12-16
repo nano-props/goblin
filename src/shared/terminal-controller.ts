@@ -17,7 +17,3 @@ export function resolveTerminalController(
     controllerStatus: controller?.status ?? 'none',
   }
 }
-
-export function cloneTerminalController(controller: TerminalController | null): TerminalController | null {
-  return controller ? { ...controller } : null
-}

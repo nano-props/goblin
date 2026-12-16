@@ -3,7 +3,6 @@ import { workspaceIdForTest } from '#/test-utils/workspace-id.ts'
 import {
   failedDiagnosticsCategory,
   formatTranslatableReason,
-  remoteSshCommand,
   shouldOfferSshSettings,
   unavailableBodyKey,
 } from '#/web/lib/remote-diagnostics.ts'
@@ -34,7 +33,7 @@ describe('remote diagnostics helpers', () => {
     expect(shouldOfferSshSettings(null)).toBe(false)
   })
 
-  test('derives the failed diagnostics category and ssh command', () => {
+  test('derives the failed diagnostics category', () => {
     expect(
       failedDiagnosticsCategory({
         ok: false,
@@ -55,7 +54,6 @@ describe('remote diagnostics helpers', () => {
         ],
       }),
     ).toBe('auth-failed')
-    expect(remoteSshCommand({ alias: 'prod' })).toBe('ssh prod')
   })
 
   test('translates remote diagnostic categories through the diagnostics dictionary keys', () => {

@@ -7,7 +7,6 @@ import {
   addWorkspaceToSession,
   moveWorkspaceInSession,
   readWorkspaceSessionOrder,
-  recordRecentWorkspace,
   removeWorkspaceFromSession,
 } from '#/web/settings/actions.ts'
 import {
@@ -24,7 +23,6 @@ import { repoDataQueryKey } from '#/web/repos/query-keys.ts'
 import { runRemoteWorkspaceConnection } from '#/web/stores/workspaces/remote-workspace-connection-command.ts'
 import type {
   CloseWorkspaceResult,
-  OpenWorkspacePostOpenError,
   OpenWorkspaceResult,
   WorkspaceMembershipActions,
   WorkspacesGet,
@@ -32,7 +30,6 @@ import type {
 } from '#/web/stores/workspaces/types.ts'
 import {
   isRemoteWorkspaceId,
-  localWorkspaceSessionEntry,
   normalizeRemoteWorkspaceRef,
   parseRemoteWorkspaceId,
   remoteWorkspaceSessionEntry,
@@ -193,21 +190,6 @@ async function releaseRejectedWorkspaceRuntime(workspaceId: WorkspaceId, workspa
   }
 }
 
-async function recordRecentWorkspacePostOpen(workspace: WorkspaceSessionEntry): Promise<OpenWorkspacePostOpenError[]> {
-  try {
-    await recordRecentWorkspace(workspace)
-    return []
-  } catch (err) {
-    workspacesLog.warn('failed to record recent workspace after opening workspace', { workspace, err })
-    if (hasErrorCode(err, 'OUTCOME_UNCERTAIN')) {
-      return [{ kind: 'operation-outcome-uncertain', message: 'error.operation-outcome-uncertain' }]
-    }
-    return [
-      { kind: 'recent-workspace', message: err instanceof Error ? err.message : 'workspace-picker.recent-save-failed' },
-    ]
-  }
-}
-
 export function refreshInitialWorkspaceState(set: WorkspacesSet, get: WorkspacesGet, refresh: InitialWorkspaceRefresh) {
   const workspace = get().workspaces[refresh.id]
   if (!workspace || workspace.workspaceRuntimeId !== refresh.workspaceRuntimeId) return
@@ -343,13 +325,9 @@ async function openLocalWorkspace(
     }
   }
   if (prepared.initialRefresh) refreshInitialWorkspaceState(set, get, prepared.initialRefresh)
-  const recentEntry = prepared.workspace.target
-    ? remoteWorkspaceSessionEntry(prepared.workspace.target)
-    : localWorkspaceSessionEntry(prepared.workspace.id)
   return {
     ok: true,
     workspaceId: prepared.workspace.id,
-    postOpenEffects: recordRecentWorkspacePostOpen(recentEntry),
   }
 }
 
@@ -426,11 +404,9 @@ async function openRemoteWorkspace(
   if (get().workspaces[entry.id]?.workspaceRuntimeId !== prepared.workspaceRuntimeId) {
     return { ok: false, kind: 'failed', message: 'error.workspace-open-failed' }
   }
-  const recentEntry = outcome?.kind === 'ready' ? remoteWorkspaceSessionEntry(outcome.target) : entry
   return {
     ok: true,
     workspaceId: entry.id,
-    postOpenEffects: recordRecentWorkspacePostOpen(recentEntry),
   }
 }
 

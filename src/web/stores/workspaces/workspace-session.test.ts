@@ -106,17 +106,15 @@ describe('repo lifecycle', () => {
     expect(requireRemoteAdmissionForTest(result.workspaces[target.id]).lifecycle).toEqual({ kind: 'ready', target })
   })
 
-  test('openWorkspaceMembership opens the resolved repo, records it as recent, and starts initial local refresh', async () => {
+  test('openWorkspaceMembership opens the resolved repo and starts initial local refresh', async () => {
     const calls = installGoblin()
 
     const result = await workspacesStore.getState().openWorkspaceMembership(REPO_A)
     if (result.ok) workspacesStore.setState({ restoredWorkspaceId: result.workspaceId })
-    if (result.ok) await result.postOpenEffects
 
     expect(result).toMatchObject({ ok: true, workspaceId: REPO_A })
     expect(workspacesStore.getState().workspaceOrder).toEqual([REPO_A])
     expect(workspacesStore.getState().restoredWorkspaceId).toBe(REPO_A)
-    expect(calls.recent).toEqual([{ id: REPO_A }])
     await vi.waitFor(() => {
       expect(calls.snapshot).toEqual([REPO_A])
     })
@@ -207,7 +205,7 @@ describe('repo lifecycle', () => {
   })
 
   test('preserves an opened runtime but rejects admission when membership persistence is uncertain', async () => {
-    const calls = installGoblin({
+    installGoblin({
       'settings.addWorkspaceEntry': () => {
         throw new CodedError({ code: 'OUTCOME_UNCERTAIN', message: 'workspace write outcome uncertain' })
       },
@@ -222,7 +220,6 @@ describe('repo lifecycle', () => {
     })
     expect(workspacesStore.getState().workspaces[REPO_A]).toBeDefined()
     expect(workspacesStore.getState().workspaceOrder).toContain(REPO_A)
-    expect(calls.recent).toEqual([])
   })
 
   test('stops local open automation when runtime admission is uncertain before identity resolves', async () => {
@@ -351,30 +348,6 @@ describe('repo lifecycle', () => {
     await expect(reopening).resolves.toMatchObject({ ok: true, workspaceId: REPO_A })
     expect(workspaceEntries).toEqual([REPO_A])
     expect(workspacesStore.getState().workspaces[REPO_A]).toBeDefined()
-  })
-
-  test('openWorkspaceMembership reports recent-history write failures without rolling back the opened repo', async () => {
-    installGoblin({
-      'settings.addRecentWorkspace': () => {
-        throw new ServerRequestError({ status: 500, message: 'recent write failed' })
-      },
-    })
-
-    const result = await workspacesStore.getState().openWorkspaceMembership(REPO_A)
-
-    expect(result).toMatchObject({ ok: true, workspaceId: REPO_A })
-    expect(result.ok ? await result.postOpenEffects : null).toEqual([
-      { kind: 'recent-workspace', message: 'recent write failed' },
-    ])
-    expect(workspacesStore.getState().workspaces[REPO_A]).toBeDefined()
-    const cached = appQueryClient.getQueryData<WorkspaceRuntimesSnapshot>(workspaceRuntimesQueryKey())
-    expect(cached?.runtimes).toEqual([
-      {
-        workspaceId: REPO_A,
-        workspaceRuntimeId: workspacesStore.getState().workspaces[REPO_A]!.workspaceRuntimeId,
-        workspaceProbe: expect.objectContaining({ status: 'ready' }),
-      },
-    ])
   })
 
   test('openWorkspaceMembership adds a repo to the open set without changing the active selection', async () => {
@@ -515,7 +488,7 @@ describe('repo lifecycle', () => {
     ])
   })
 
-  test('openWorkspaceMembership preserves remote target metadata for recent repos and later actions', async () => {
+  test('openWorkspaceMembership preserves remote target metadata for later actions', async () => {
     const target = remoteTargetForTest({
       alias: 'example',
       host: 'example.com',
@@ -523,17 +496,15 @@ describe('repo lifecycle', () => {
       port: 22,
       remotePath: '/srv/repo',
     })
-    const calls = installGoblin()
+    installGoblin()
 
     const result = await workspacesStore.getState().openWorkspaceMembership(remoteWorkspaceSessionEntry(target))
-    if (result.ok) await result.postOpenEffects
 
     expect(result).toMatchObject({ ok: true, workspaceId: target.id })
     expect(requireRemoteAdmissionForTest(workspacesStore.getState().workspaces[target.id]).lifecycle).toEqual({
       kind: 'ready',
       target,
     })
-    expect(calls.recent).toEqual([remoteWorkspaceSessionEntry(target)])
   })
 
   test('keeps a remote workspace open when lifecycle transport is temporarily unavailable', async () => {
@@ -575,7 +546,7 @@ describe('repo lifecycle', () => {
 
   test('stops remote open automation when lifecycle command outcome is uncertain', async () => {
     const target = standardRemoteTargetForTest()
-    const calls = installGoblin({
+    installGoblin({
       'remote.lifecycle': () => {
         throw new CodedError({ code: 'OUTCOME_UNCERTAIN', message: 'remote lifecycle outcome uncertain' })
       },
@@ -589,7 +560,6 @@ describe('repo lifecycle', () => {
       message: 'error.operation-outcome-uncertain',
     })
     expect(workspacesStore.getState().workspaces[target.id]).toBeDefined()
-    expect(calls.recent).toEqual([])
   })
 
   test('stops remote admission after an uncertain membership write', async () => {

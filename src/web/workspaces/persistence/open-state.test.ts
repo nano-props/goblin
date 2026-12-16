@@ -3,28 +3,11 @@ import { workspaceIdForTest } from '#/test-utils/workspace-id.ts'
 import {
   restoredWorkspaceIdAfterWorkspaceHydration,
   nextRestoredWorkspaceIdAfterWorkspaceClose,
-  persistedOpenWorkspaceEntries,
 } from '#/web/workspaces/persistence/open-state.ts'
 
 const REPO_A = workspaceIdForTest('goblin+file:///tmp/repo-a')
 const REPO_B = workspaceIdForTest('goblin+file:///tmp/repo-b')
 const REPO_C = workspaceIdForTest('goblin+file:///tmp/repo-c')
-
-describe('persistedOpenWorkspaceEntries', () => {
-  test('preserves order, skips missing workspaces, and persists canonical IDs', () => {
-    const remoteId = workspaceIdForTest('goblin+ssh://example/srv/repo')
-    expect(
-      persistedOpenWorkspaceEntries([REPO_A, remoteId, workspaceIdForTest('goblin+file:///tmp/missing')], {
-        [REPO_A]: {
-          id: REPO_A,
-        },
-        [remoteId]: {
-          id: remoteId,
-        },
-      }),
-    ).toEqual([{ id: 'goblin+file:///tmp/repo-a' }, { id: remoteId }])
-  })
-})
 
 describe('nextRestoredWorkspaceIdAfterWorkspaceClose', () => {
   test('keeps the active selection when closing an inactive workspace', () => {

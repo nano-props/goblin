@@ -143,7 +143,6 @@ export const zh: Record<DictKey, string> = {
   'workspace-route.not-found-title': '未找到工作区',
 
   // ---- Drag and drop -----------------------------------------------------
-  'workspace-picker.recent-save-failed': '工作区已打开，但最近记录未更新',
 
   // ---- Workspace pane tabs ------------------------------------------------
   'workspace.dashboard': '仪表盘',

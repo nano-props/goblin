@@ -150,7 +150,6 @@ export const ko: Record<DictKey, string> = {
   'workspace-route.not-found-title': '작업 공간을 찾을 수 없음',
 
   // ---- Drag and drop -----------------------------------------------------
-  'workspace-picker.recent-save-failed': '작업 공간은 열렸지만 최근 기록은 업데이트되지 않았습니다',
 
   // ---- Workspace pane tabs ------------------------------------------------
   'workspace.dashboard': '대시보드',

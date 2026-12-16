@@ -8,7 +8,6 @@ import {
   deleteBranch,
   deleteUpstreamBranch,
   resolveRepoCommonDir,
-  resolveRepoObjectsDir,
   resolveGitWorkspacePath,
 } from '#/system/git/branches.ts'
 import { git, gitCommandResultWithOptions } from '#/system/git/git-exec.ts'
@@ -247,16 +246,5 @@ describe('repository common directory', () => {
     vi.mocked(git).mockRejectedValueOnce(new Error('git unavailable'))
 
     await expect(resolveRepoCommonDir('/repo')).rejects.toThrow('git unavailable')
-  })
-})
-
-describe('repository objects directory', () => {
-  test('resolves the effective object store through Git', async () => {
-    vi.mocked(git).mockResolvedValueOnce('../../object-store')
-    vi.mocked(realpath).mockResolvedValueOnce('/physical/object-store')
-
-    await expect(resolveRepoObjectsDir('/repo/worktree')).resolves.toBe('/physical/object-store')
-    expect(git).toHaveBeenCalledWith('/repo/worktree', ['rev-parse', '--git-path', 'objects'], { signal: undefined })
-    expect(realpath).toHaveBeenCalledWith('/object-store')
   })
 })

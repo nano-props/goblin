@@ -7,7 +7,6 @@ import {
   terminalSessionProjectionAccess,
 } from '#/web/test-utils/terminal-session-projection-access.ts'
 import {
-  BRANCH,
   REPO_ROOT,
   RUNTIME_TARGET,
   WORKSPACE_RUNTIME_ID,

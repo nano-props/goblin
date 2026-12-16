@@ -236,19 +236,6 @@ describe('app bootstrap hooks', () => {
   })
 
   test('blocks persistence when server workspace restore fails', async () => {
-    const session = workspaceRestoreFixture(
-      {
-        openWorkspaceEntries: [{ id: workspaceIdForTest('goblin+file:///tmp/repo') }],
-      },
-      {
-        restoredWorkspaceId: workspaceIdForTest('goblin+file:///tmp/repo'),
-        zenMode: true,
-        workspacePaneSize: 55,
-        selectedTerminalSessionIdByTerminalFilesystemTarget: {},
-        preferredWorkspacePaneTabByTargetByWorkspace: {},
-        filetreeViewStateByFilesystemTargetByWorkspace: {},
-      },
-    )
     mockedGetSettingsSnapshot.mockResolvedValue(defaultSettingsSnapshot())
     mockedRestoreWorkspaceAtBoot.mockRejectedValue(new Error('server workspace restore failed'))
     vi.spyOn(themeStore.getState(), 'hydrate').mockResolvedValue(undefined)

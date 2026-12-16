@@ -27,8 +27,6 @@ describe('settings response schemas', () => {
 
   test('rejects malformed nested settings snapshot state', () => {
     const snapshot = defaultSettingsSnapshot()
-    const malformedRecent = { ...snapshot, recentWorkspaces: [{ id: 'relative/path' }] }
-    expect(v.safeParse(SettingsSnapshotSchema, malformedRecent).success).toBe(false)
 
     const malformedWorkspaceSettings = {
       ...snapshot,

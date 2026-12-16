@@ -1,5 +1,5 @@
 import { tildifyPath } from '#/shared/paths.ts'
-import type { RemoteWorkspaceTarget, WorkspaceSessionEntry } from '#/shared/remote-workspace.ts'
+import type { RemoteWorkspaceTarget } from '#/shared/remote-workspace.ts'
 import { parseCanonicalWorkspaceLocator, type WorkspaceId } from '#/shared/workspace-locator.ts'
 
 export type RemoteWorkspaceTargetLocatorInput = Pick<RemoteWorkspaceTarget, 'host' | 'user' | 'remotePath'>
@@ -36,10 +36,6 @@ export function formatWorkspaceDisplayLocation(
       : `${locator.profile}:${locator.path}`
   }
   throw new Error('Canonical workspace locator has an unsupported transport')
-}
-
-export function formatWorkspaceSessionEntryLocator(entry: WorkspaceSessionEntry, home: string): string {
-  return formatWorkspaceDisplayLocation(entry.id, home)
 }
 
 export function formatLocalWorkspaceLocation(path: string, home: string): string {

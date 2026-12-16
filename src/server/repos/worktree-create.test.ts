@@ -1,10 +1,8 @@
 import { describe, expect, test, vi } from 'vitest'
 import type * as RepoWritePaths from '#/server/repos/write-paths.ts'
 import type { CommandOutcome } from '#/system/command-execution.ts'
-import type { CreateWorktreeInput } from '#/shared/worktree-create.ts'
 import { commandOutcomeForTest } from '#/test-utils/command-outcome.ts'
 import { flushMicrotasks } from '#/test-utils/microtasks.ts'
-import { useFakeTimers } from '#/test-utils/timers.ts'
 import {
   LINKED_REPO_ID,
   REPO_ID,

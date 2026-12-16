@@ -2,7 +2,6 @@ import {
   isRemoteWorkspaceId,
   type RemoteWorkspaceFailureReason,
   type RemoteWorkspaceLifecycleCommandResult,
-  type RemoteWorkspaceTarget,
 } from '#/shared/remote-workspace.ts'
 import { resolveRemoteWorkspaceConnection } from '#/web/workspaces/remote-client.ts'
 import { acceptRemoteWorkspaceRuntimeProjection } from '#/web/stores/workspaces/remote-workspace-lifecycle-projection.ts'
@@ -11,8 +10,8 @@ import type { WorkspacesGet, WorkspacesSet } from '#/web/stores/workspaces/types
 import type { WorkspaceId } from '#/shared/workspace-locator.ts'
 import { hasErrorCode } from '#/shared/error-code.ts'
 
-export type RemoteWorkspaceConnectionOutcome =
-  | { kind: 'ready'; target: RemoteWorkspaceTarget }
+type RemoteWorkspaceConnectionOutcome =
+  | { kind: 'ready' }
   | { kind: 'failed'; reason: RemoteWorkspaceFailureReason }
   | { kind: 'superseded' }
   | { kind: 'stale-runtime' }
@@ -29,7 +28,7 @@ function commandOutcome(result: RemoteWorkspaceLifecycleCommandResult): RemoteWo
   if (result.kind !== 'settled') return { kind: result.kind }
   const lifecycle = result.lifecycle
   if (lifecycle.kind === 'ready') {
-    return { kind: 'ready', target: lifecycle.target }
+    return { kind: 'ready' }
   }
   if (lifecycle.kind === 'failed') {
     return { kind: 'failed', reason: lifecycle.reason }

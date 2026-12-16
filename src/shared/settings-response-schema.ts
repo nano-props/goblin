@@ -62,7 +62,6 @@ export const WorkspaceSettingsEntrySchema = v.pipe(
 
 export const SettingsSnapshotSchema = v.strictObject({
   ...UserSettingsSchema.entries,
-  recentWorkspaces: v.array(WorkspaceSessionEntrySchema),
   workspaceSettings: v.array(WorkspaceSettingsEntrySchema),
 })
 

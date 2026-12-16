@@ -10,7 +10,6 @@ import {
   setNextTerminalIdentityRevision,
   startOpenControllerSession,
   terminalCalls,
-  terminalGeometryMocks,
   terminalXtermMocks,
 } from '#/web/test-utils/terminal-session.ts'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
@@ -19,7 +18,6 @@ import { flushMicrotasks, waitForMicrotaskCondition } from '#/test-utils/microta
 import { TerminalSession } from '#/web/terminal/components/TerminalSession.ts'
 
 const xtermMocks = terminalXtermMocks()
-const geometryMocks = terminalGeometryMocks()
 
 beforeEach(resetTerminalSessionHarness)
 

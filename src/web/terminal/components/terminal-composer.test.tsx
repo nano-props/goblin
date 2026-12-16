@@ -119,11 +119,6 @@ async function expand(container: HTMLElement): Promise<void> {
   await flushTestUpdates(() => buttonByAccessibleName(container, LABELS.open).click())
 }
 
-async function showInput(container: HTMLElement): Promise<void> {
-  const button = within(container).queryByRole('button', { name: LABELS.showInput })
-  if (button) await flushTestUpdates(() => button.click())
-}
-
 async function openMoreMenu(container: HTMLElement): Promise<HTMLElement> {
   const more = buttonByAccessibleName(container, LABELS.more)
   more.focus()

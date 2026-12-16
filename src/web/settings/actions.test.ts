@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { defaultServerWorkspaceState, defaultSettingsSnapshot } from '#/shared/settings-defaults.ts'
 import { appQueryClient } from '#/web/app/query-client.ts'
 import { githubCliQueryKey, settingsSnapshotQueryKey } from '#/web/settings/query-cache.ts'
-import type { WorkspaceSessionEntry } from '#/shared/remote-workspace.ts'
 import type {
   GitHubCliState,
   WorkspaceSettingsState,
@@ -14,11 +13,6 @@ import type { WorkspaceId } from '#/shared/workspace-locator.ts'
 import { workspaceIdForTest } from '#/test-utils/workspace-id.ts'
 
 const WORKSPACE_A = workspaceIdForTest('goblin+file:///tmp/repo-a')
-
-type AddRecentWorkspaceResult = {
-  recentWorkspaces: WorkspaceSessionEntry[]
-  addedWorkspace: WorkspaceSessionEntry | null
-}
 
 type RestoreServerWorkspaceMock = (
   clientId: string,
@@ -33,11 +27,6 @@ type RestoreWorkspaceTabsMock = (
 ) => Promise<WorkspaceTabsRestoreResult>
 
 const appDataClientMocks = vi.hoisted(() => ({
-  addRecentWorkspace: vi.fn<() => Promise<AddRecentWorkspaceResult>>(async () => ({
-    recentWorkspaces: [],
-    addedWorkspace: null,
-  })),
-  clearRecentWorkspaces: vi.fn(async () => {}),
   getSettingsSnapshot: vi.fn(),
   refreshExternalAppsSnapshot: vi.fn(async () => ({
     terminal: {
@@ -104,10 +93,6 @@ vi.mock('#/web/settings/client.ts', () => appDataClientMocks)
 describe('settings actions', () => {
   beforeEach(() => {
     appQueryClient.clear()
-    appDataClientMocks.addRecentWorkspace.mockReset()
-    appDataClientMocks.addRecentWorkspace.mockResolvedValue({ recentWorkspaces: [], addedWorkspace: null })
-    appDataClientMocks.clearRecentWorkspaces.mockReset()
-    appDataClientMocks.clearRecentWorkspaces.mockResolvedValue(undefined)
     appDataClientMocks.getSettingsSnapshot.mockReset()
     appDataClientMocks.getSettingsSnapshot.mockResolvedValue(defaultSettingsSnapshot())
     appDataClientMocks.refreshExternalAppsSnapshot.mockReset()
@@ -176,35 +161,6 @@ describe('settings actions', () => {
     appDataClientMocks.setShortcutsDisabled.mockImplementation(async (disabled) => disabled)
     appDataClientMocks.setTerminalNotificationsEnabled.mockReset()
     appDataClientMocks.setTerminalNotificationsEnabled.mockImplementation(async (enabled) => enabled)
-  })
-
-  test('recordRecentWorkspace syncs recent repos into the settings snapshot cache', async () => {
-    appQueryClient.setQueryData(settingsSnapshotQueryKey(), defaultSettingsSnapshot())
-    appDataClientMocks.addRecentWorkspace.mockResolvedValue({
-      recentWorkspaces: [{ id: WORKSPACE_A }],
-      addedWorkspace: { id: WORKSPACE_A },
-    })
-    const { recordRecentWorkspace } = await import('#/web/settings/actions.ts')
-
-    await recordRecentWorkspace({ id: WORKSPACE_A })
-
-    expect(appQueryClient.getQueryData(settingsSnapshotQueryKey())).toMatchObject({
-      recentWorkspaces: [{ id: 'goblin+file:///tmp/repo-a' }],
-    })
-  })
-
-  test('clearRecentWorkspaceHistory clears recent repos from the settings snapshot cache', async () => {
-    appQueryClient.setQueryData(
-      settingsSnapshotQueryKey(),
-      defaultSettingsSnapshot({ recentWorkspaces: [{ id: WORKSPACE_A }] }),
-    )
-    const { clearRecentWorkspaceHistory } = await import('#/web/settings/actions.ts')
-
-    await clearRecentWorkspaceHistory()
-
-    expect(appQueryClient.getQueryData(settingsSnapshotQueryKey())).toMatchObject({
-      recentWorkspaces: [],
-    })
   })
 
   test('restoreWorkspaceAtBoot returns the server-owned workspace restore result', async () => {

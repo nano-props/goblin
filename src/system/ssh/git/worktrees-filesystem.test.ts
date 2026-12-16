@@ -2,7 +2,6 @@ import { describe, expect, test, vi } from 'vitest'
 import { getRemoteTreeWalk, resolveRemoteWorktree } from '#/system/ssh/git/worktrees.ts'
 import type { RemoteCommandRunner } from '#/system/ssh/commands.ts'
 import type { WorktreeInfo } from '#/shared/git-types.ts'
-import type { RemoteCommandResult } from '#/system/ssh/commands.ts'
 import { NUL, TARGET, failRemoteResult, okRemoteResult } from '#/system/ssh/git/test-utils.ts'
 
 describe('remote git filesystem', () => {

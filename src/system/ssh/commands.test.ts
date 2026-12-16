@@ -666,55 +666,6 @@ describe('remote ssh command builders', () => {
   })
 })
 
-async function initRepoWithWorktrees(
-  specs: Array<{ branch: string; files: Array<[string, string]> }>,
-): Promise<string> {
-  const dir = path.join(os.tmpdir(), `goblin-wt-batch-${Date.now()}-${process.pid}`)
-  tempDirs.push(dir)
-  mkdirSync(dir, { recursive: true })
-
-  const runGit = async (...args: string[]): Promise<void> => {
-    await execa('git', ['-C', dir, ...args])
-  }
-
-  await runGit('init', '-q', '--initial-branch=main')
-  await runGit('config', 'user.email', 'test@goblin.local')
-  await runGit('config', 'user.name', 'Goblin Test')
-
-  // The primary worktree IS dir itself; no separate create needed.
-  for (const [name, contents] of specs[0]?.files ?? []) {
-    const filePath = path.join(dir, name)
-    mkdirSync(path.dirname(filePath), { recursive: true })
-    writeFileSync(filePath, contents)
-  }
-  // `git add` with the empty allow-empty / always-create flag is
-  // not what we want; this is the standard "stage and commit"
-  // pair. The first commit must have content, otherwise `git status`
-  // will report "nothing to commit" against the primary worktree
-  // and the script has no records to emit.
-  await runGit('add', '-A')
-  if (specs[0]?.files?.length) {
-    await runGit('commit', '-q', '-m', 'initial')
-  }
-
-  // Create additional worktrees for each subsequent spec.
-  for (let i = 1; i < specs.length; i++) {
-    const spec = specs[i]!
-    const wtPath = path.join(dir, '.worktrees', spec.branch)
-    await runGit('worktree', 'add', '-b', spec.branch, wtPath)
-    if (spec.files.length === 0) continue
-    for (const [name, contents] of spec.files) {
-      const filePath = path.join(wtPath, name)
-      mkdirSync(path.dirname(filePath), { recursive: true })
-      writeFileSync(filePath, contents)
-    }
-    await execa('git', ['-C', wtPath, 'add', '-A'])
-    await execa('git', ['-C', wtPath, 'commit', '-q', '-m', spec.branch])
-  }
-
-  return dir
-}
-
 function targetWithPath(repoPath: string): RemoteWorkspaceTarget {
   return {
     id: workspaceIdForTest(`goblin+ssh://prod${repoPath}`),

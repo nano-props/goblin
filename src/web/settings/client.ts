@@ -6,7 +6,6 @@ import type {
   LanInfo,
   WorkspaceSettingsState,
   WorkspaceTabsRestoreResult,
-  RuntimeRecentWorkspacesState,
   WorkspaceRestoreResult,
   UserSettingsUpdateResponse,
   SettingsSnapshot,
@@ -20,7 +19,6 @@ import type { WorkspaceOrderEdge } from '#/shared/workspace-order.ts'
 import { WorkspaceIdSchema } from '#/shared/workspace-locator-schema.ts'
 import type { WorkspaceId } from '#/shared/workspace-locator.ts'
 import { workspaceExternalAppRecentKey, type WorkspaceExternalAppTarget } from '#/shared/workspace-settings.ts'
-import { runtimeSettingsSnapshotFromSettingsSnapshot } from '#/shared/settings-snapshot.ts'
 import * as v from 'valibot'
 import { decodeWith } from '#/shared/http-response-schema.ts'
 import {
@@ -29,7 +27,6 @@ import {
   GitHubCliStateSchema,
   I18nSnapshotSchema,
   LanInfoSchema,
-  OkResponseSchema,
   ServerWorkspaceStateSchema,
   SettingsSnapshotSchema,
   UserSettingsUpdateResponseSchema,
@@ -37,12 +34,6 @@ import {
   WorkspaceRestoreResponseSchema,
   WorkspaceTabsRestoreResponseSchema,
 } from '#/shared/settings-response-schema.ts'
-import { WorkspaceSessionEntrySchema } from '#/shared/remote-workspace-schema.ts'
-
-type RecentWorkspacesUpdateResponse = {
-  ok: boolean
-  addedWorkspace?: WorkspaceSessionEntry | null
-} & RuntimeRecentWorkspacesState
 
 export async function getSettingsSnapshot(options?: { signal?: AbortSignal }): Promise<SettingsSnapshot> {
   return fetchServerJson('/api/settings', decodeWith(SettingsSnapshotSchema), { signal: options?.signal })
@@ -58,12 +49,8 @@ function resolveThemeStateFromUserSettings(settings: Pick<UserSettings, 'theme' 
   return { pref: settings.theme, resolved, colorTheme: settings.colorTheme }
 }
 
-export function resolveThemeStateFromSettings(settings: Pick<UserSettings, 'theme' | 'colorTheme'>): ThemeState {
-  return resolveThemeStateFromUserSettings(settings)
-}
-
 export async function getThemeState(): Promise<ThemeState> {
-  return resolveThemeStateFromSettings(runtimeSettingsSnapshotFromSettingsSnapshot(await getSettingsSnapshot()))
+  return resolveThemeStateFromUserSettings(await getSettingsSnapshot())
 }
 
 async function updateUserSettingsPatch(settings: Record<string, unknown>): Promise<UserSettingsUpdateResponse> {
@@ -126,25 +113,6 @@ export async function getExternalAppsSnapshot(options?: { signal?: AbortSignal }
 
 export async function refreshExternalAppsSnapshot(): Promise<ExternalAppsSnapshot> {
   return postServerJson('/api/settings/external-apps/refresh', {}, decodeWith(ExternalAppsSnapshotSchema))
-}
-
-export async function addRecentWorkspace(workspace: WorkspaceSessionEntry): Promise<RecentWorkspacesUpdateResponse> {
-  const result = await postServerCommandJson(
-    '/api/settings/recent-workspaces/add',
-    { workspace },
-    decodeWith(
-      v.strictObject({
-        ok: v.literal(true),
-        recentWorkspaces: v.array(WorkspaceSessionEntrySchema),
-        addedWorkspace: v.nullable(WorkspaceSessionEntrySchema),
-      }),
-    ),
-  )
-  return result
-}
-
-export async function clearRecentWorkspaces(): Promise<void> {
-  await postServerCommandJson('/api/settings/recent-workspaces/clear', {}, decodeWith(OkResponseSchema))
 }
 
 /**

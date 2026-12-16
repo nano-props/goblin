@@ -27,17 +27,6 @@ export const WORKSPACE_PANE_STATIC_TAB_SCOPES = {
 export const WORKSPACE_PANE_RUNTIME_TAB_SCOPES = {
   terminal: 'worktree',
 } as const satisfies Record<WorkspacePaneRuntimeTabType, WorkspacePaneTabScope>
-type WorkspacePaneStaticTabTypeWithScope<TScope extends WorkspacePaneTabScope> = {
-  [TType in WorkspacePaneStaticTabType]: (typeof WORKSPACE_PANE_STATIC_TAB_SCOPES)[TType] extends TScope ? TType : never
-}[WorkspacePaneStaticTabType]
-export type WorkspacePaneBranchTabType = WorkspacePaneStaticTabTypeWithScope<'branch'>
-export type WorkspacePaneWorktreeStaticTabType = WorkspacePaneStaticTabTypeWithScope<'worktree'>
-export const WORKSPACE_PANE_BRANCH_TAB_TYPES = WORKSPACE_PANE_STATIC_TAB_TYPES.filter(
-  (type): type is WorkspacePaneBranchTabType => WORKSPACE_PANE_STATIC_TAB_SCOPES[type] === 'branch',
-)
-export const WORKSPACE_PANE_WORKTREE_STATIC_TAB_TYPES = WORKSPACE_PANE_STATIC_TAB_TYPES.filter(
-  (type): type is WorkspacePaneWorktreeStaticTabType => WORKSPACE_PANE_STATIC_TAB_SCOPES[type] === 'worktree',
-)
 // Session-persistence allow-list for selected workspace-pane tab types.
 // Server-owned runtime tab entries are modeled by WORKSPACE_PANE_RUNTIME_TAB_TYPES.
 export const WORKSPACE_PANE_SESSION_TAB_TYPES = WORKSPACE_PANE_TAB_TYPES
@@ -65,10 +54,6 @@ export function isWorkspacePaneStaticTabType(value: string | null | undefined): 
 
 export function isWorkspacePaneRuntimeTabType(value: string | null | undefined): value is WorkspacePaneRuntimeTabType {
   return isStringIn(WORKSPACE_PANE_RUNTIME_TAB_TYPES, value)
-}
-
-export function isWorkspacePaneBranchTabType(value: string | null | undefined): value is WorkspacePaneBranchTabType {
-  return isStringIn(WORKSPACE_PANE_BRANCH_TAB_TYPES, value)
 }
 
 export function workspacePaneStaticTabScope(tab: WorkspacePaneStaticTabType): WorkspacePaneTabScope {

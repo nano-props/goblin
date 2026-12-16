@@ -4,10 +4,7 @@ import type { CloneRepoResult } from '#/shared/api-types.ts'
 import { useAppNavigation } from '#/web/app/navigation/context.tsx'
 import { CloneRepositoryDialog } from '#/web/components/CloneRepositoryDialog.tsx'
 import type { CloneRepositoryInput } from '#/web/components/CloneRepositoryDialog.tsx'
-import {
-  reportOpenWorkspacePostOpenEffects,
-  reportOpenWorkspaceUncertainty,
-} from '#/web/lib/open-workspace-result-feedback.ts'
+import { reportOpenWorkspaceUncertainty } from '#/web/lib/open-workspace-result-feedback.ts'
 import { sessionLog } from '#/web/logger.ts'
 import { cloneRepository as runCloneRepository } from '#/web/repos/client.ts'
 import { useT } from '#/web/stores/i18n-vue.ts'
@@ -36,7 +33,6 @@ export const RepoCloneDialog = defineComponent<RepoCloneDialogProps>({
       const openResult = await workspacesStore.getState().openWorkspaceMembership(path)
       if (signal.aborted || !openResult.ok) return openResult
       navigation.activateWorkspace(openResult.workspaceId)
-      reportOpenWorkspacePostOpenEffects(openResult, t, { descriptionPrefix: path })
       toast.success(t('workspace-picker.clone-opened'), { description: path })
       return openResult
     }

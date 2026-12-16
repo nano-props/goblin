@@ -348,7 +348,6 @@ export function installGoblinTestBridge(handlers: Record<string, ServerTestHandl
         if (url.pathname === '/api/settings/external-apps') {
           return init?.method === 'POST' ? call('externalApps.refresh', body) : call('externalApps.get', undefined)
         }
-        if (url.pathname === '/api/settings/recent-workspaces/add') return call('settings.addRecentWorkspace', body)
         if (url.pathname === '/api/settings/workspace/restore') return call('settings.restoreWorkspace', body)
         if (url.pathname === '/api/settings/workspace/entries/add') return call('settings.addWorkspaceEntry', body)
         if (url.pathname === '/api/settings/workspace/entries/move') return call('settings.moveWorkspaceEntry', body)

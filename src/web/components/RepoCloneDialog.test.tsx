@@ -211,25 +211,6 @@ describe('RepoCloneDialog', () => {
     expect(mocks.toastSuccess).not.toHaveBeenCalled()
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
-
-  test('reports post-open effect failures after opening the cloned workspace', async () => {
-    const openWorkspaceMembership = vi.fn(async () => ({
-      ok: true as const,
-      workspaceId: CLONED_WORKSPACE_ID,
-      postOpenEffects: Promise.resolve([{ kind: 'recent-workspace' as const, message: 'recent write failed' }]),
-    }))
-    workspacesStore.setState({ openWorkspaceMembership })
-
-    renderRepoCloneDialog()
-
-    await submitClone()
-
-    await waitFor(() => {
-      expect(mocks.toastError).toHaveBeenCalledWith('workspace-picker.recent-save-failed', {
-        description: '/tmp/cloned-repo\nrecent write failed',
-      })
-    })
-  })
 })
 
 function navigationWith(overrides: Partial<Pick<AppNavigationActions, 'activateWorkspace'>>): AppNavigationActions {

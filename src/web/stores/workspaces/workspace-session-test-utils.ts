@@ -23,7 +23,6 @@ export async function flushIpc(): Promise<void> {
 
 export function installGoblin(overrides: Record<string, (input: any) => unknown> = {}) {
   const calls = {
-    recent: [] as WorkspaceSessionEntry[],
     workspaceEntries: [] as WorkspaceSessionEntry[],
     snapshot: [] as string[],
     resolveTarget: [] as Array<{ alias: string; remotePath: string }>,
@@ -75,10 +74,6 @@ export function installGoblin(overrides: Record<string, (input: any) => unknown>
           displayName: `${alias}:${remotePath.split('/').at(-1) || '/'}`,
         },
       }
-    },
-    'settings.addRecentWorkspace': ({ workspace }: { workspace: WorkspaceSessionEntry }) => {
-      calls.recent.push(workspace)
-      return { ok: true, addedWorkspace: workspace, recentWorkspaces: [...calls.recent] }
     },
     'settings.addWorkspaceEntry': ({ entry }: { entry: WorkspaceSessionEntry }) => {
       const existingIndex = calls.workspaceEntries.findIndex((candidate) => candidate.id === entry.id)

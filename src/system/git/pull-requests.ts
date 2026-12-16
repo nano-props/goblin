@@ -5,7 +5,6 @@ import {
   markGitHubHostRateLimited,
   resetGitHubCooldownStateForTests,
 } from '#/system/github/cooldown.ts'
-import { isSafeBranchName } from '#/shared/refnames.ts'
 import {
   PULL_REQUEST_CACHE_TTL_MS,
   pullRequestCacheTtlMs,
@@ -469,30 +468,4 @@ export function resetPullRequestCachesForTests(): void {
   pendingBranchFetches.clear()
   loggedGraphqlErrors.clear()
   resetGitHubCooldownStateForTests()
-}
-
-export async function getBranchPullRequest(
-  cwd: string,
-  branch: string,
-  options?: { signal?: AbortSignal },
-): Promise<PullRequestInfo | null> {
-  if (options?.signal?.aborted) return null
-  if (!isSafeBranchName(branch)) return null
-  try {
-    const repo = await getGitHubRepoRef(cwd, { branch, signal: options?.signal })
-    if (!repo) return null
-    const cached = getCachedBranchPullRequest(cwd, repo, branch, 'full')
-    if (cached.hit) return cached.pr
-    if (isGitHubHostCoolingDown(repo.host)) return null
-    if (!(await canQueryGitHubHost(repo.host, options?.signal))) return null
-    const byBranch = await runPendingPullRequestFetch(
-      pendingBranchFetches,
-      branchCacheKey(cwd, repo, branch, 'full'),
-      options?.signal,
-      () => fetchSingleBranchPullRequestMap(cwd, repo, branch, 'full', options?.signal),
-    )
-    return byBranch?.get(branch) ?? null
-  } catch {
-    return null
-  }
 }

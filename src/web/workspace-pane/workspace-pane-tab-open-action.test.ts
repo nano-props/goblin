@@ -21,7 +21,6 @@ import {
   workspacePaneLocationForLinkedWorktree,
   workspacePaneLocationForRoot,
 } from '#/web/workspace-pane/workspace-pane-location.ts'
-import type { WorkspaceId } from '#/shared/workspace-locator.ts'
 import {
   type WorkspacePaneStaticTabType,
   type WorkspacePaneTabEntry,
@@ -573,7 +572,7 @@ describe('openWorkspacePaneTab', () => {
   })
 
   test('does not select changes when the selected branch has no worktree', async () => {
-    const repo = seedRepoWithReadModelForTest({
+    seedRepoWithReadModelForTest({
       id: REPO_ID,
       branchSnapshots: [createBranchSnapshot('feature/no-worktree')],
       currentBranchName: 'feature/no-worktree',

@@ -261,7 +261,6 @@ async function openWorkspacePaneStaticTabAction(
   if (!workspace) return { kind: 'target-missing' }
   if (workspace.workspaceRuntimeId !== input.workspaceRuntimeId) return { kind: 'superseded' }
   if (!workspacePaneLocationIsCurrent(input.location)) return { kind: 'superseded' }
-  const sourceRoute = input.sourceRoute
   const modelBefore = resolveOpenWorkspacePaneStaticTabModel(input)
   if (
     modelBefore

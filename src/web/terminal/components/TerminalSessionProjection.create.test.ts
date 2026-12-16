@@ -182,7 +182,6 @@ function workspaceIdFixture(input: string) {
 
 const REPO_ROOT = workspaceIdFixture('goblin+file:///repo')
 const WORKTREE_PATH = '/repo'
-const BRANCH = 'main'
 const WORKTREE_KEY = `${REPO_ROOT}\0${REPO_ROOT}`
 
 function sessionClosedEvent(

@@ -35,10 +35,3 @@ Use this doc for the server-first client model.
   carry a full repository snapshot. Repository snapshots have one client cache
   submission path: the snapshot query converges from server-published
   invalidation without a mutation read-back or client-side cache replacement.
-
-## Recent workspaces
-
-The server persists the recent-workspace list. Browser clients read, open, and
-clear that list through the server contracts. Local workspace paths refer to
-the server filesystem; SSH workspaces retain their remote locator. Switching
-servers selects that server’s history, not a browser-local recent-path list.

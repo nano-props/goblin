@@ -520,7 +520,6 @@ describe('restorable-workspace-state', () => {
   })
 
   test('does not persist a branch preferred tab whose tab is closed', () => {
-    const targetKey = worktreeTargetKey('goblin+file:///tmp/repo', '/tmp/worktree')
     const repo = seedRepoWithReadModelForTest({
       id: 'goblin+file:///tmp/repo',
       branchSnapshots: [createBranchSnapshot('feature/worktree')],

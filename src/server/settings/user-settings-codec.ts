@@ -30,7 +30,7 @@ import {
 import type { RestorableWorkspacePaneTarget } from '#/shared/workspace-runtime.ts'
 import { toSafeCanonicalWorkspaceId, type WorkspaceId } from '#/shared/workspace-locator.ts'
 import { isColorTheme, type ColorTheme } from '#/shared/color-theme.ts'
-import { MAX_RECENT_WORKSPACES, defaultServerWorkspaceState } from '#/shared/settings-defaults.ts'
+import { defaultServerWorkspaceState } from '#/shared/settings-defaults.ts'
 
 export interface UserSettingsData {
   lang: LangPref
@@ -40,7 +40,6 @@ export interface UserSettingsData {
   terminalNotificationsEnabled: boolean
   shortcutsDisabled: boolean
   workspace: ServerWorkspaceState
-  recentWorkspaces: WorkspaceSessionEntry[]
   workspaceSettings: WorkspaceSettingsEntry[]
 }
 
@@ -127,10 +126,6 @@ export function normalizeWorkspace(value: unknown): ServerWorkspaceState {
   }
 }
 
-function normalizeRecentWorkspaces(value: unknown): WorkspaceSessionEntry[] {
-  return normalizeWorkspaceEntries(value).slice(0, MAX_RECENT_WORKSPACES)
-}
-
 function normalizeWorkspaceEntries(value: unknown): WorkspaceSessionEntry[] {
   if (!Array.isArray(value)) return []
   return dedupeWorkspaceEntries(
@@ -206,7 +201,6 @@ export function currentSettingsData(raw: Record<string, unknown>): UserSettingsD
     shortcutsDisabled: raw.shortcutsDisabled,
 
     workspace: normalizeWorkspace(raw.workspace),
-    recentWorkspaces: normalizeRecentWorkspaces(raw.recentWorkspaces),
     workspaceSettings: normalizeWorkspaceSettings(raw.workspaceSettings),
   }
   const recognizedRaw = {
@@ -218,7 +212,6 @@ export function currentSettingsData(raw: Record<string, unknown>): UserSettingsD
     shortcutsDisabled: raw.shortcutsDisabled,
 
     workspace: raw.workspace,
-    recentWorkspaces: raw.recentWorkspaces,
     workspaceSettings: raw.workspaceSettings,
   }
   return isDeepStrictEqual(decoded, recognizedRaw) ? decoded : null

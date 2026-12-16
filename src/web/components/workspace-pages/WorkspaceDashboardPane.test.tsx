@@ -209,7 +209,7 @@ describe('WorkspaceDashboardPane', () => {
 
   test('keeps accepted dashboard data visible with a stale warning after status refresh fails', async () => {
     const mainBranch = createRepoBranch('main')
-    const workspace = seedRepoWithReadModelForTest({
+    seedRepoWithReadModelForTest({
       id: WORKSPACE_ID,
       branches: [mainBranch],
       currentBranchName: 'main',
@@ -341,7 +341,7 @@ describe('WorkspaceDashboardPane', () => {
 
   test('opens a branch from dashboard branch rows', async () => {
     const onSelectBranch = vi.fn()
-    const workspace = seedRepoWithReadModelForTest({
+    seedRepoWithReadModelForTest({
       id: WORKSPACE_ID,
       branches: [createRepoBranch('feature/open')],
       currentBranchName: 'feature/open',

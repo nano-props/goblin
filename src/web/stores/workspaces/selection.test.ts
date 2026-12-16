@@ -13,7 +13,7 @@ import type {
   WorkspacePaneTabEntry,
   WorkspacePaneTabType,
 } from '#/shared/workspace-pane.ts'
-import { WORKSPACE_PANE_WORKTREE_STATIC_TAB_TYPES, workspacePaneStaticTabEntry } from '#/shared/workspace-pane.ts'
+import { workspacePaneStaticTabEntry } from '#/shared/workspace-pane.ts'
 import { installGoblinTestBridge } from '#/web/test-utils/bridge.ts'
 import {
   preferredWorkspacePaneTabForTarget,
@@ -26,7 +26,6 @@ import { readWorkspacePaneTabsForTarget } from '#/web/workspace-pane/workspace-p
 import { workspacePaneStaticTabsFromEntries } from '#/web/workspace-pane/workspace-pane-tabs.ts'
 import { appQueryClient } from '#/web/app/query-client.ts'
 import { emptyWorkspace } from '#/web/stores/workspaces/workspace-state-factory.ts'
-import { requireGitWorkspaceForTest } from '#/web/stores/workspaces/git-workspace-client-state.test-utils.ts'
 import { workspaceIdForTest } from '#/test-utils/workspace-id.ts'
 const REPO_ID = workspaceIdForTest('goblin+file:///tmp/goblin-selection-test-repo')
 const serverHandlers: Record<string, (input: any) => unknown> = {}
@@ -231,10 +230,6 @@ describe('setWorkspacePaneTab', () => {
 
     expect(preferredTabFor('main')).toBe('files')
     expect(openTabsFor('main')).toEqual(['status', 'files'])
-  })
-
-  test('files is a worktree-scoped static tab and lives in the worktree-only bucket', () => {
-    expect(WORKSPACE_PANE_WORKTREE_STATIC_TAB_TYPES).toContain('files')
   })
 
   test('keeps selected workspace pane tabs isolated by branch', () => {

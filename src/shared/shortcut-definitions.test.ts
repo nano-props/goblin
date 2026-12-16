@@ -1,14 +1,10 @@
 import { describe, expect, test } from 'vitest'
-import { matchBranchActionShortcut, matchClientKeyboardShortcut } from '#/shared/shortcut-definitions.ts'
+import { matchClientKeyboardShortcut } from '#/shared/shortcut-definitions.ts'
 
 describe('shortcut definitions', () => {
-  test('matches branch action shortcuts from keyboard input', () => {
-    expect(matchBranchActionShortcut({ code: 'KeyP', shiftKey: false })).toBe('pull')
-    expect(matchBranchActionShortcut({ code: 'KeyP', shiftKey: true })).toBe('push')
-    expect(matchBranchActionShortcut({ code: 'KeyG', shiftKey: false })).toBeNull()
-    expect(matchBranchActionShortcut({ code: 'KeyG', shiftKey: true })).toBeNull()
-    expect(matchBranchActionShortcut({ code: 'KeyV', shiftKey: false })).toBeNull()
-    expect(matchBranchActionShortcut({ code: 'KeyV', shiftKey: true })).toBeNull()
+  test('distinguishes pull and push by the Shift modifier', () => {
+    expect(matchClientKeyboardShortcut({ key: 'p', code: 'KeyP', shiftKey: false })).toBe('pull')
+    expect(matchClientKeyboardShortcut({ key: 'P', code: 'KeyP', shiftKey: true })).toBe('push')
   })
 
   test('matches client navigation and app shortcuts from keyboard input', () => {

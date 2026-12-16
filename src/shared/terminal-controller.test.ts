@@ -1,9 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import {
-  cloneTerminalController,
-  resolveTerminalClientRole,
-  resolveTerminalController,
-} from '#/shared/terminal-controller.ts'
+import { resolveTerminalClientRole, resolveTerminalController } from '#/shared/terminal-controller.ts'
 
 describe('shared terminal controller helpers', () => {
   test('resolves controller, viewer, and unowned attachment roles', () => {
@@ -21,13 +17,5 @@ describe('shared terminal controller helpers', () => {
       role: 'viewer',
       controllerStatus: 'connected',
     })
-  })
-
-  test('clones controller objects without sharing references', () => {
-    const controller = { clientId: 'client_a', status: 'connected' as const }
-    expect(cloneTerminalController(null)).toBeNull()
-    const cloned = cloneTerminalController(controller)
-    expect(cloned).toEqual(controller)
-    expect(cloned).not.toBe(controller)
   })
 })

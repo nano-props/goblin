@@ -77,9 +77,7 @@ const RULES: Rule[] = [
     allowedImportsByFile: {
       '/src/web/app/bootstrap/authenticated.ts': ['getExternalAppsSnapshot', 'getSettingsSnapshot'],
       '/src/web/settings/actions.ts': [
-        'addRecentWorkspace',
         'addWorkspaceEntry',
-        'clearRecentWorkspaces',
         'refreshExternalAppsSnapshot',
         'refreshGitHubCliState',
         'restoreWorkspaceTabs',
@@ -103,7 +101,7 @@ const RULES: Rule[] = [
       ],
       '/src/web/stores/i18n.ts': ['getI18nSnapshot'],
       '/src/web/stores/session-restore.ts': ['getSettingsSnapshot'],
-      '/src/web/stores/theme.ts': ['getThemeState', 'resolveThemeStateFromSettings'],
+      '/src/web/stores/theme.ts': ['getThemeState'],
     },
     reason:
       'the settings client is the transport boundary; settings writes must flow through settings actions so server results update TanStack Query projections',

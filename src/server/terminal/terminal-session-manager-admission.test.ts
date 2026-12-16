@@ -4,7 +4,6 @@ import { testPhysicalWorktreeExecutionCapability } from '#/server/test-utils/phy
 
 const EXPECTED_TERMINAL_SESSION_CAPACITY = 1024
 import {
-  BRANCH_NAME,
   SCOPE,
   TERMINAL_SESSION_ID,
   USER_ID,

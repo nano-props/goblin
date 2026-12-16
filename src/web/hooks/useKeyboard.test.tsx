@@ -13,7 +13,6 @@ import {
 import { flushTestUpdates } from '#/test-utils/render.tsx'
 import { defineComponent } from 'vue'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { toast } from 'vue-sonner'
 import { renderInJsdom } from '#/test-utils/render.tsx'
 import { workspaceIdForTest } from '#/test-utils/workspace-id.ts'
 import { useKeyboard } from '#/web/hooks/useKeyboard.ts'
@@ -58,14 +57,8 @@ vi.mock('#/web/keyboard/branch-action-shortcuts.ts', () => ({
 
 const originalNavigatorPlatform = window.navigator.platform
 const REPO_ID = workspaceIdForTest('goblin+file:///tmp/keyboard-repo')
-const REPO_PATH = '/tmp/keyboard-repo'
 const WORKTREE_PATH = '/tmp/keyboard-worktree'
 const WORKTREE_KEY = formatTerminalFilesystemTargetKeyForPath(REPO_ID, WORKTREE_PATH)
-const FILESYSTEM_CAPABILITIES = {
-  files: { read: true, write: true },
-  terminal: { available: true },
-  git: { status: 'available' as const, worktrees: true, pullRequests: { provider: 'none' as const } },
-} as const
 
 interface HookHostOptions {
   currentWorkspaceId: WorkspaceId | null

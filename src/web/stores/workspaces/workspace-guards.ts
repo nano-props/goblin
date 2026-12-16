@@ -5,7 +5,6 @@ import {
   type RemoteWorkspaceConnectionLifecycle,
   type RemoteWorkspaceTarget,
 } from '#/shared/remote-workspace.ts'
-import { workspaceConnectivityLog } from '#/web/logger.ts'
 import type {
   GitWorkspaceClientState,
   WorkspaceCapabilityState,
@@ -57,37 +56,6 @@ function gitClientStateAcrossProbeTransition(workspace: WorkspaceState): GitWork
 }
 
 /**
- * Live SSH liveness state for remote workspaces. Derived — never stored —
- * from `isRemoteWorkspaceId(id)` + `admission.lifecycle.kind`. The lifecycle
- * union is the single source of truth; capability and target presence are not
- * used to infer connectivity.
- *   - `connecting`:  remote workspace whose lifecycle run has not
- *     converged (placeholder / in-flight probe)
- *   - `connected`:   remote workspace with a converged `ready` lifecycle;
- *     also the default for local workspaces
- *   - `unreachable`: remote workspace whose last probe converged to
- *     `failed`
- */
-export type WorkspaceConnectivity = 'connecting' | 'connected' | 'unreachable'
-
-export function deriveWorkspaceConnectivity(workspace: WorkspaceState): WorkspaceConnectivity {
-  if (!isRemoteWorkspaceId(workspace.id)) return 'connected'
-  const lifecycle = requiredRemoteWorkspaceAdmission(workspace).lifecycle
-  if (lifecycle) {
-    if (lifecycle.kind === 'failed') return 'unreachable'
-    if (lifecycle.kind === 'connecting') return 'connecting'
-    return 'connected'
-  }
-  // A remote workspace without a lifecycle is a malformed fixture or restore.
-  // Treat it as `connecting` so the UI shows a spinner — never as a
-  // silently-broken `connected` tab.
-  if (import.meta.env.DEV) {
-    workspaceConnectivityLog.warn(`remote workspace ${workspace.id} has no lifecycle; treating as connecting`)
-  }
-  return 'connecting'
-}
-
-/**
  * The concrete remote target for a remote workspace id + lifecycle, or
  * `null` for local workspaces and remote workspaces whose lifecycle hasn't
  * reached a terminal state with a retained target. This helper is the
@@ -128,15 +96,6 @@ export function workspaceCanExecute(workspace: WorkspaceState): boolean {
 /** Whether the current runtime admits operations that require Git capability. */
 export function gitWorkspaceCanExecute(workspace: WorkspaceState): boolean {
   return workspace.capability.kind === 'git' && workspaceCanExecute(workspace)
-}
-
-function requiredRemoteWorkspaceAdmission(
-  workspace: WorkspaceState,
-): Extract<WorkspaceState['admission'], { kind: 'remote' }> {
-  if (workspace.admission.kind !== 'remote') {
-    throw new Error('Remote workspace identity requires remote transport admission')
-  }
-  return workspace.admission
 }
 
 type WorkspaceMutator = (workspace: Draft<WorkspaceState>) => void

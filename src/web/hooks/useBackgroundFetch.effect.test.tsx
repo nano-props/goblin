@@ -117,10 +117,3 @@ function renderBackgroundFetchHost(workspaceId: WorkspaceId, workspaceRuntimeId:
     </VueQueryClientScope>,
   )
 }
-
-function waitForRegistrationAbort(_targets: unknown, signal?: AbortSignal): Promise<void> {
-  if (!signal) throw new Error('background sync registration signal is required')
-  return new Promise((_resolve, reject) => {
-    signal.addEventListener('abort', () => reject(signal.reason), { once: true })
-  })
-}

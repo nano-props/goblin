@@ -2,11 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { useFakeTimers } from '#/test-utils/timers.ts'
 import { pullRequestsNodeLog } from '#/node/logger.ts'
 import { PULL_REQUEST_TRANSIENT_CACHE_TTL_MS } from '#/shared/pull-request-state.ts'
-import {
-  getBranchPullRequest,
-  getBranchPullRequests,
-  resetPullRequestCachesForTests,
-} from '#/system/git/pull-requests.ts'
+import { getBranchPullRequests, resetPullRequestCachesForTests } from '#/system/git/pull-requests.ts'
 import { normalizeGhPullRequest, pickPullRequest } from '#/system/git/pull-request-normalization.ts'
 import type * as GitHubGraphqlModule from '#/system/github/graphql.ts'
 import type * as GitHubQueueModule from '#/system/github/queue.ts'
@@ -195,7 +191,7 @@ describe('branch pull request lookup', () => {
     })
 
     const repoWide = await getBranchPullRequests(repo, undefined, { mode: 'full' })
-    const hidden = await getBranchPullRequest(repo, 'hidden')
+    const hidden = (await getBranchPullRequests(repo, new Set(['hidden'])))?.get('hidden')
 
     expect(repoWide?.get('cached')?.number).toBe(1)
     expect(hidden?.number).toBe(99)
@@ -206,7 +202,7 @@ describe('branch pull request lookup', () => {
     const repo = '/tmp/repo'
     canQueryGitHubHostMock.mockResolvedValueOnce(false)
 
-    const result = await getBranchPullRequest(repo, 'feature')
+    const result = await getBranchPullRequests(repo, new Set(['feature']))
 
     expect(result).toBeNull()
     expect(execaMock).not.toHaveBeenCalled()

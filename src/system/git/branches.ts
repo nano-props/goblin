@@ -62,22 +62,6 @@ export async function resolveRepoCommonDir(cwd: string, options?: { signal?: Abo
   return path.normalize(await realpath(absoluteCommonDir))
 }
 
-export async function resolveRepoObjectsDir(cwd: string, options?: { signal?: AbortSignal }): Promise<string> {
-  const objectsDir = await git(cwd, ['rev-parse', '--git-path', 'objects'], { signal: options?.signal })
-  if (!objectsDir) throw new Error('Git returned an empty objects directory')
-  const absoluteObjectsDir = path.isAbsolute(objectsDir) ? path.normalize(objectsDir) : path.resolve(cwd, objectsDir)
-  return path.normalize(await realpath(absoluteObjectsDir))
-}
-
-export async function getRepoName(cwd: string): Promise<string> {
-  const root = await getRepoRoot(cwd)
-  if (!root) return ''
-  // git rev-parse always emits forward slashes, but a user-typed cwd may
-  // contain backslashes on Windows — handle both.
-  const idx = Math.max(root.lastIndexOf('/'), root.lastIndexOf('\\'))
-  return idx >= 0 ? root.slice(idx + 1) : root
-}
-
 /** Authoritative HEAD read. `null` means a valid detached HEAD; failures throw. */
 export async function getCurrentBranch(cwd: string, options?: { signal?: AbortSignal }): Promise<string | null> {
   // Unlike `rev-parse --abbrev-ref HEAD`, `branch --show-current` also

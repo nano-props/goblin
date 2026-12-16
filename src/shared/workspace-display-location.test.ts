@@ -5,7 +5,6 @@ import {
   formatRemoteWorkspaceTargetLocator,
   formatRemoteWorktreeLocator,
   formatWorkspaceDisplayLocation,
-  formatWorkspaceSessionEntryLocator,
   workspaceNameFromLocator,
 } from '#/shared/workspace-display-location.ts'
 
@@ -74,21 +73,6 @@ describe('workspace display locations', () => {
         'C:\\Users\\example',
       ),
     ).toBe('~\\My Workspace')
-  })
-
-  test('formats recent workspace session entry locators', () => {
-    expect(
-      formatWorkspaceSessionEntryLocator(
-        { id: workspaceIdForTest('goblin+file:///Users/example/workspace') },
-        '/Users/example',
-      ),
-    ).toBe('~/workspace')
-    expect(
-      formatWorkspaceSessionEntryLocator(
-        { id: workspaceIdForTest('goblin+ssh://prod/srv/workspace') },
-        '/Users/example',
-      ),
-    ).toBe('prod:/srv/workspace')
   })
 
   test('formats remote worktree locators', () => {

@@ -6,8 +6,6 @@ import type { WorkspaceId } from '#/shared/workspace-locator.ts'
 import type { WorkspaceExternalAppTarget } from '#/shared/workspace-settings.ts'
 import type { I18nSnapshot, ThemeState, WorkspaceRestoreResult } from '#/shared/api-types.ts'
 import {
-  addRecentWorkspace,
-  clearRecentWorkspaces,
   refreshExternalAppsSnapshot,
   refreshGitHubCliState,
   restoreWorkspaceTabs,
@@ -31,21 +29,11 @@ import {
   externalAppsQueryKey,
   updateGitHubCliCache,
   updateWorkspaceSettingsStateCache,
-  updateRuntimeRecentWorkspacesStateCache,
   updateRuntimeSettingsSnapshotCache,
 } from '#/web/settings/query-cache.ts'
 
 // Settings actions commit to the server first. TanStack Query is the
 // browser projection of that server result, never an independent source.
-export async function recordRecentWorkspace(workspace: WorkspaceSessionEntry): Promise<void> {
-  const result = await addRecentWorkspace(workspace)
-  updateRuntimeRecentWorkspacesStateCache(appQueryClient, { recentWorkspaces: result.recentWorkspaces })
-}
-
-export async function clearRecentWorkspaceHistory(): Promise<void> {
-  await clearRecentWorkspaces()
-  updateRuntimeRecentWorkspacesStateCache(appQueryClient, { recentWorkspaces: [] })
-}
 
 export async function restoreWorkspaceAtBoot(
   clientId: string,

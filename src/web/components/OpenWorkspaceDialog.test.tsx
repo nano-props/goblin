@@ -250,10 +250,6 @@ async function click(selector: string) {
   await setupUser().click(button(selector))
 }
 
-async function clickButtonByText(text: string) {
-  await setupUser().click(buttonByText(text))
-}
-
 function setupUser() {
   return userEvent.setup()
 }

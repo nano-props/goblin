@@ -17,7 +17,6 @@ const CLIENT_ID = 'client_terminal_creator'
 const REPO_ROOT = 'goblin+file:///repo'
 const WORKSPACE_RUNTIME_ID = 'repo-runtime-terminal-creator'
 const WORKTREE_PATH = '/repo/worktree'
-const BRANCH_NAME = 'feature/worktree'
 const WORKSPACE_ID = requiredWorkspaceLocator(REPO_ROOT)
 const WORKTREE_ROOT = requiredWorkspaceLocator('goblin+file:///repo/worktree')
 

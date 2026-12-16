@@ -361,7 +361,6 @@ describe('TerminalSessionManager physical worktree quiescence', () => {
     const termination = Promise.withResolvers<void>()
     supervisor.killAndWait = vi.fn(async () => await termination.promise)
     const manager = createAlwaysOnlineManager(supervisor)
-    const scope = terminalSessionRuntimeScope(WORKSPACE_ID, 'repo-runtime-test')
     const pending = ensureSession(manager, {
       userId: USER_ID,
       target: WORKTREE_TARGET,
@@ -404,7 +403,6 @@ describe('TerminalSessionManager physical worktree quiescence', () => {
     })
     supervisor.killAndWait = killAndWait
     const manager = createAlwaysOnlineManager(supervisor)
-    const scope = terminalSessionRuntimeScope(WORKSPACE_ID, 'repo-runtime-test')
     const pending = ensureSession(manager, {
       userId: USER_ID,
       target: WORKTREE_TARGET,

@@ -15,7 +15,6 @@ import { type WorkspacePaneTabsTarget } from '#/shared/workspace-pane-tabs-targe
 import type { WorkspaceId } from '#/shared/workspace-locator.ts'
 import type { TerminalSessionBase } from '#/shared/terminal-types.ts'
 
-import { resolveRenderableWorkspacePaneTab } from '#/web/lib/workspace-pane-tab.ts'
 import type {
   WorkspacePaneRuntimeProjectionPhase,
   WorkspacePaneRuntimeUnreadyProjectionPhase,
@@ -273,12 +272,14 @@ export function createWorkspacePaneTabModel(input: WorkspacePaneTabModelInput): 
   })
   const materializedTabs = projectedTabs.filter(isMaterializedWorkspacePaneTab)
   const staticTabs = materializedTabs.flatMap((tab) => (tab.kind === 'static' ? [tab.type] : []))
-  const candidateTab = input.preferredTab
-    ? resolveRenderableWorkspacePaneTab(input.preferredTab, {
-        hasWorktree,
-        runtimeTabAvailabilityByType: runtimeTabAvailabilityByTypeForTabs(materializedTabs, runtimeTabStateByType),
-      })
-    : null
+  const candidateTab =
+    input.preferredTab &&
+    workspacePaneTabProvider(input.preferredTab).isRenderable({
+      hasWorktree,
+      runtimeTabAvailabilityByType: runtimeTabAvailabilityByTypeForTabs(materializedTabs, runtimeTabStateByType),
+    })
+      ? input.preferredTab
+      : null
   const materializedActiveTab = candidateTab
     ? activeWorkspacePaneTab(projectedTabs, candidateTab, runtimeTabStateByType, input.requestedSessionIdByRuntimeType)
     : null

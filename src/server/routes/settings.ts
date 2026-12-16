@@ -14,8 +14,6 @@ import type { ServerWorkspacePaneTabsHost } from '#/server/workspace-pane/worksp
 import type { WorkspaceCapabilityTransitionHost } from '#/server/workspace-capability-transition-host.ts'
 import {
   handleSetFetchInterval,
-  handleAddRecentWorkspace,
-  handleClearRecentWorkspaces,
   handleSetWorkspaceExternalAppRecent,
   handleUpdateUserSettings,
 } from '#/server/settings/write-paths.ts'
@@ -132,11 +130,6 @@ export function createSettingsRoutes(options: {
       }),
     )
   })
-  app.post('/recent-workspaces/add', async (c) => {
-    const { workspace } = await parseHttpBody(SETTINGS_PROCEDURE_SCHEMAS.recentWorkspacesAdd, c)
-    return c.json(await handleAddRecentWorkspace({ workspace }))
-  })
-  app.post('/recent-workspaces/clear', async (c) => c.json(await handleClearRecentWorkspaces()))
   app.post('/workspace-external-app-recent', async (c) => {
     const { workspaceId, targetKey, itemId } = await parseHttpBody(
       SETTINGS_PROCEDURE_SCHEMAS.workspaceExternalAppRecentSet,

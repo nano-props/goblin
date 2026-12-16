@@ -1,30 +1,10 @@
 import { computed, onScopeDispose, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
-import { workspaceCanExecute } from '#/web/stores/workspaces/workspace-guards.ts'
-import type { RuntimeCoherentWorkspaceState, WorkspaceState } from '#/web/stores/workspaces/types.ts'
 import { useFetchSettings } from '#/web/settings/runtime-fetch.ts'
-import { getRepoSnapshotQueryData } from '#/web/repos/query-cache.ts'
 import { useRepoSnapshotReadModel } from '#/web/repos/queries.ts'
 import type { WorkspaceId } from '#/shared/workspace-locator.ts'
 import type { GitBackgroundSyncTarget } from '#/shared/git-background-sync.ts'
 import { backgroundSyncRegistration } from '#/web/repos/background-sync-registration.ts'
-
-function isExecutableGitWorkspace(repo: WorkspaceState | null | undefined): repo is WorkspaceState {
-  return !!repo && workspaceCanExecute(repo) && repo.capability.kind === 'git'
-}
-
-export function backgroundSyncTargetsFromStore(
-  state: RuntimeCoherentWorkspaceState,
-  currentWorkspaceId: WorkspaceId | null,
-): GitBackgroundSyncTarget[] {
-  const currentWorkspace = currentWorkspaceId ? state.workspaces[currentWorkspaceId] : null
-  const snapshot = currentWorkspace
-    ? getRepoSnapshotQueryData(currentWorkspace.id, currentWorkspace.workspaceRuntimeId)
-    : undefined
-  return isExecutableGitWorkspace(currentWorkspace) && snapshot?.remote.hasRemotes === true
-    ? [{ workspaceId: currentWorkspace.id, workspaceRuntimeId: currentWorkspace.workspaceRuntimeId }]
-    : []
-}
 
 export function useBackgroundFetch({
   workspaceId,

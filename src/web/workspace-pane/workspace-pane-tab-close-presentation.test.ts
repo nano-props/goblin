@@ -24,7 +24,6 @@ import {
   dispatchRetiredTerminalWorkspacePaneTabPresentationAction,
   prepareWorkspacePaneClosePresentation,
 } from '#/web/workspace-pane/workspace-pane-tab-close-presentation.ts'
-import { workspacesStore } from '#/web/stores/workspaces/store.ts'
 import { createWorkspacePaneTabModel } from '#/web/workspace-pane/workspace-pane-tab-model.ts'
 import { recordWorkspacePaneTabOpener } from '#/web/workspace-pane/workspace-pane-tab-opener.ts'
 import { markRepoGitUnavailable } from '#/web/app/navigation/actions.test-utils.ts'

@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { flushMicrotasks } from '#/test-utils/microtasks.ts'
 import { useFakeTimers } from '#/test-utils/timers.ts'
 import type { RepoSource } from '#/server/repos/source.ts'
 import type { PullRequestEntry, RepoSnapshot } from '#/shared/api-types.ts'

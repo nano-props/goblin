@@ -16,10 +16,7 @@ import { SelectValue } from '#/web/components/ui/SelectValue.tsx'
 import { useDirectoryPathSuggestions } from '#/web/hooks/useDirectoryPathSuggestions.ts'
 import { useIsCompactUi } from '#/web/hooks/useResponsiveUiMode.tsx'
 import { cn } from '#/web/lib/cn.ts'
-import {
-  reportOpenWorkspacePostOpenEffects,
-  reportOpenWorkspaceUncertainty,
-} from '#/web/lib/open-workspace-result-feedback.ts'
+import { reportOpenWorkspaceUncertainty } from '#/web/lib/open-workspace-result-feedback.ts'
 import {
   getRemoteSshHosts,
   resolveRemoteWorkspaceTarget,
@@ -171,7 +168,6 @@ export const OpenRemoteWorkspaceDialog = defineComponent<Props>({
           return
         }
         navigation.activateWorkspace(openResult.workspaceId)
-        reportOpenWorkspacePostOpenEffects(openResult, t, { descriptionPrefix: target.displayName })
         onOpenChange(false)
       } catch (caught) {
         if (!signal.aborted) actionError.value = formatRemoteDialogError(t, caught)
